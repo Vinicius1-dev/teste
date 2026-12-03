@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/topolon_atlas_territorial_site_institucional.html"
+    }
+  ]
+}

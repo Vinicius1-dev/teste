@@ -10,6 +10,10 @@ Versão estática do site institucional, construída a partir do HTML fornecido.
 
 Não há package.json nem etapa npm: o projeto de origem é um HTML único com React, Babel, Tailwind e fontes carregados por CDN. A conexão com a internet é necessária para esses recursos externos. As fotografias estão locais em images/.
 
+## Publicar no Vercel
+
+Importe este repositório no Vercel usando a branch `main` e mantenha o framework como `Other`, sem comando de build. O `vercel.json` direciona a rota inicial para o HTML do site. As imagens são servidas da pasta `images/`; recursos externos como React, Babel, Tailwind e fontes precisam de conexão com a internet.
+
 ## WhatsApp
 
 A configuração fica no início do script incorporado no HTML, no objeto siteConfig. O número está como whatsappNumber e whatsappIsTemporary está definido como true. Para trocar pelo número oficial, altere somente esse objeto e atualize o indicador temporário.
