@@ -193,18 +193,72 @@
       transform: scaleX(1);
     }
 
-    /* Drawer mobile com clip-path */
-    @keyframes clipRevealDrawer {
-      from {
-        clip-path: inset(0 0 100% 0);
-      }
-      to {
-        clip-path: inset(0 0 0% 0);
-      }
+    /* Ícone do menu e drawer móvel */
+    .menu-icon {
+      position: relative;
+      display: block;
+      width: 20px;
+      height: 20px;
     }
 
-    .mobile-drawer-clip {
-      animation: clipRevealDrawer 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .menu-icon-line {
+      position: absolute;
+      left: 2px;
+      width: 16px;
+      height: 1.75px;
+      border-radius: 999px;
+      background: currentColor;
+      transition:
+        top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease;
+    }
+
+    .menu-icon-line--top { top: 4px; }
+    .menu-icon-line--middle { top: 9px; }
+    .menu-icon-line--bottom { top: 14px; }
+
+    .menu-icon.is-open .menu-icon-line--top {
+      top: 9px;
+      transform: rotate(45deg);
+    }
+
+    .menu-icon.is-open .menu-icon-line--middle {
+      opacity: 0;
+      transform: scaleX(0.2);
+    }
+
+    .menu-icon.is-open .menu-icon-line--bottom {
+      top: 9px;
+      transform: rotate(-45deg);
+    }
+
+    .mobile-drawer {
+      clip-path: inset(0 0 100% 0);
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        clip-path 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.32s ease;
+    }
+
+    .mobile-drawer.is-open {
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .mobile-drawer-item {
+      opacity: 0;
+      transform: translateY(12px);
+      transition:
+        opacity 0.28s ease,
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mobile-drawer.is-open .mobile-drawer-item {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -228,8 +282,10 @@
         transform: none !important;
         transition: none !important;
       }
-      .mobile-drawer-clip {
-        animation: none !important;
+      .mobile-drawer,
+      .mobile-drawer-item,
+      .menu-icon-line {
+        transition: none !important;
       }
     }
   </style>
@@ -1266,6 +1322,10 @@
     function TerrainMesh() {
       const containerRef = useRef(null);
       const reducedMotion = usePrefersReducedMotion();
+      const mobileQuery = "(max-width: 767px), (pointer: coarse)";
+      const [isMobileViewport, setIsMobileViewport] = useState(() =>
+        typeof window !== "undefined" && window.matchMedia(mobileQuery).matches
+      );
       const [layer, setLayer] = useState("wireframe");
       const [yaw, setYaw] = useState(0);
       const [pitch, setPitch] = useState(0);
@@ -1273,30 +1333,77 @@
       const [isHovering, setIsHovering] = useState(false);
 
       useEffect(() => {
+        const media = window.matchMedia(mobileQuery);
+        const updateViewportMode = () => setIsMobileViewport(media.matches);
+        updateViewportMode();
+        media.addEventListener?.("change", updateViewportMode);
+        if (!media.addEventListener) media.addListener(updateViewportMode);
+        return () => {
+          media.removeEventListener?.("change", updateViewportMode);
+          if (!media.removeEventListener) media.removeListener(updateViewportMode);
+        };
+      }, []);
+
+      useEffect(() => {
         if (reducedMotion) return;
+        const element = containerRef.current;
+        if (!element) return;
+
         let rafId = null;
-        let lastTime = performance.now();
+        let inViewport = false;
+        let lastFrameTime = 0;
+        const frameInterval = 1000 / 30;
+        const canAnimate = () =>
+          inViewport && !document.hidden && (isMobileViewport || !isHovering);
+
+        const stop = () => {
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        };
 
         const tick = (now) => {
-          const dt = (now - lastTime) / 1000;
-          lastTime = now;
+          rafId = null;
+          if (!canAnimate()) return;
 
-          const el = containerRef.current;
-          if (el && !isHovering) {
-            const rect = el.getBoundingClientRect();
-            const inViewport = rect.bottom > 0 && rect.top < window.innerHeight;
-            if (inViewport) {
-              setAutoSpin((prev) => prev + dt * 0.22);
-            }
+          const elapsed = now - lastFrameTime;
+          if (elapsed >= frameInterval) {
+            const dt = Math.min(elapsed / 1000, 0.05);
+            lastFrameTime = now;
+            setAutoSpin((previous) => previous + dt * 0.22);
           }
           rafId = window.requestAnimationFrame(tick);
         };
 
-        rafId = window.requestAnimationFrame(tick);
-        return () => {
-          if (rafId) window.cancelAnimationFrame(rafId);
+        const start = () => {
+          if (rafId !== null || !canAnimate()) return;
+          lastFrameTime = performance.now();
+          rafId = window.requestAnimationFrame(tick);
         };
-      }, [reducedMotion, isHovering]);
+
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            inViewport = Boolean(entry?.isIntersecting);
+            if (inViewport) start();
+            else stop();
+          },
+          { threshold: 0 }
+        );
+
+        const onVisibilityChange = () => {
+          if (document.hidden) stop();
+          else start();
+        };
+
+        observer.observe(element);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        return () => {
+          stop();
+          observer.disconnect();
+          document.removeEventListener("visibilitychange", onVisibilityChange);
+        };
+      }, [reducedMotion, isMobileViewport, isHovering]);
 
       const cols = 24;
       const rows = 24;
@@ -1326,7 +1433,11 @@
         return { grid: raw, minZ: low, maxZ: high };
       }, []);
 
-      const effectiveYaw = reducedMotion ? 0 : yaw + Math.sin(autoSpin) * 0.22;
+      const effectiveYaw = reducedMotion
+        ? 0
+        : isMobileViewport
+          ? autoSpin
+          : yaw + Math.sin(autoSpin) * 0.22;
       const effectivePitch = reducedMotion ? 0 : pitch;
 
       const projected = useMemo(() => {
@@ -1552,10 +1663,29 @@
       const [scrolled, setScrolled] = useState(false);
       const [activeId, setActiveId] = useState("");
       const [menuOpen, setMenuOpen] = useState(false);
+      const [menuMounted, setMenuMounted] = useState(false);
 
       const openButtonRef = useRef(null);
       const closeButtonRef = useRef(null);
       const drawerRef = useRef(null);
+      const menuCloseTimerRef = useRef(null);
+
+      const openMobileMenu = () => {
+        if (menuCloseTimerRef.current !== null) {
+          window.clearTimeout(menuCloseTimerRef.current);
+          menuCloseTimerRef.current = null;
+        }
+        setMenuMounted(true);
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setMenuOpen(true);
+          return;
+        }
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() => setMenuOpen(true))
+        );
+      };
+
+      const closeMobileMenu = () => setMenuOpen(false);
 
       const navItems = [
         { id: "sobre", code: "01", label: "Sobre" },
@@ -1595,7 +1725,23 @@
       }, []);
 
       useEffect(() => {
-        if (!menuOpen) return;
+        if (!menuOpen) {
+          if (!menuMounted) return;
+          const closeDelay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? 0
+            : 600;
+          menuCloseTimerRef.current = window.setTimeout(() => {
+            setMenuMounted(false);
+            menuCloseTimerRef.current = null;
+          }, closeDelay);
+          return () => {
+            if (menuCloseTimerRef.current !== null) {
+              window.clearTimeout(menuCloseTimerRef.current);
+              menuCloseTimerRef.current = null;
+            }
+          };
+        }
+
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
         closeButtonRef.current?.focus();
@@ -1624,11 +1770,15 @@
 
         window.addEventListener("keydown", handleKeyDown);
         return () => {
+          if (menuCloseTimerRef.current !== null) {
+            window.clearTimeout(menuCloseTimerRef.current);
+            menuCloseTimerRef.current = null;
+          }
           document.body.style.overflow = prevOverflow;
           window.removeEventListener("keydown", handleKeyDown);
           openButtonRef.current?.focus();
         };
-      }, [menuOpen]);
+      }, [menuOpen, menuMounted]);
 
       return (
         <>
@@ -1705,44 +1855,47 @@
                 <button
                   ref={openButtonRef}
                   type="button"
-                  onClick={() => setMenuOpen(true)}
+                  onClick={menuOpen ? closeMobileMenu : openMobileMenu}
                   aria-expanded={menuOpen}
                   aria-controls="menu-mobile"
-                  aria-label="Abrir menu de navegação"
+                  aria-label={menuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
                   className="inline-flex h-11 w-11 items-center justify-center border border-mineral/30 bg-charcoal/50 text-paper transition-colors hover:border-copper lg:hidden"
                 >
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                    <line x1="3" y1="7" x2="21" y2="7" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="17" x2="21" y2="17" />
-                  </svg>
+                  <span className={`menu-icon ${menuOpen ? "is-open" : ""}`} aria-hidden="true">
+                    <span className="menu-icon-line menu-icon-line--top" />
+                    <span className="menu-icon-line menu-icon-line--middle" />
+                    <span className="menu-icon-line menu-icon-line--bottom" />
+                  </span>
                 </button>
               </div>
             </div>
           </header>
 
-          {menuOpen && (
+          {menuMounted && (
             <div
               id="menu-mobile"
               ref={drawerRef}
               role="dialog"
-              aria-modal="true"
+              aria-modal={menuOpen}
+              aria-hidden={!menuOpen}
               aria-label="Menu de navegação"
-              className="mobile-drawer-clip fixed inset-0 z-[60] flex flex-col justify-between bg-charcoal px-6 py-6 text-paper lg:hidden"
+              className={`mobile-drawer fixed inset-0 z-[60] flex flex-col justify-between bg-charcoal px-6 py-6 text-paper lg:hidden ${menuOpen ? "is-open" : ""}`}
             >
               <div className="flex items-center justify-between border-b border-mineral/20 pb-5">
                 <span className="font-mono text-sm tracking-[0.26em] text-paper">{COMPANY.name}</span>
                 <button
                   ref={closeButtonRef}
                   type="button"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={closeMobileMenu}
+                  tabIndex={menuOpen ? 0 : -1}
                   aria-label="Fechar menu de navegação"
                   className="inline-flex h-11 w-11 items-center justify-center border border-mineral/30 text-paper hover:border-copper"
                 >
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                  </svg>
+                  <span className={`menu-icon ${menuOpen ? "is-open" : ""}`} aria-hidden="true">
+                    <span className="menu-icon-line menu-icon-line--top" />
+                    <span className="menu-icon-line menu-icon-line--middle" />
+                    <span className="menu-icon-line menu-icon-line--bottom" />
+                  </span>
                 </button>
               </div>
 
@@ -1751,9 +1904,10 @@
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    onClick={() => setMenuOpen(false)}
-                    style={{ animationDelay: `${idx * 65}ms` }}
-                    className="flex min-h-[56px] items-center justify-between py-3 font-display text-2xl font-light text-paper transition-colors hover:text-copper"
+                    onClick={closeMobileMenu}
+                    tabIndex={menuOpen ? 0 : -1}
+                    style={{ transitionDelay: `${idx * 45}ms` }}
+                    className="mobile-drawer-item flex min-h-[56px] items-center justify-between py-3 font-display text-2xl font-light text-paper transition-colors hover:text-copper"
                   >
                     <span>{item.label}</span>
                     <span className="font-mono text-xs tracking-[0.18em] text-copper">{item.code}</span>
@@ -1767,7 +1921,8 @@
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Abrir WhatsApp de teste temporário"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={closeMobileMenu}
+                  tabIndex={menuOpen ? 0 : -1}
                   className="flex min-h-[48px] w-full items-center justify-center border border-copper bg-copper px-5 py-3 font-mono text-xs uppercase tracking-[0.18em] text-paper"
                 >
                   WhatsApp de teste
