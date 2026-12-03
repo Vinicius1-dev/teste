@@ -1,0 +1,3719 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F2A22" />
+  <title>TOPOLON — Topografia e Aerolevantamento</title>
+  <meta
+    name="description"
+    content="TOPOLON — atuação em topografia e empresa com registro como executante de aerolevantamento. Representação técnica do relevo e da superfície territorial."
+  />
+
+  <!-- Google Fonts: Fraunces, Inter Tight & IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: "#0F2A22",
+            charcoal: "#14171A",
+            graphite: "#23282C",
+            mineral: "#8B958F",
+            sand: "#E9E2D3",
+            paper: "#F5F1E8",
+            copper: "#B87333",
+            signal: "#5BD6A0"
+          },
+          fontFamily: {
+            display: ["'Fraunces'", "Georgia", "serif"],
+            sans: ["'Inter Tight'", "system-ui", "sans-serif"],
+            mono: ["'IBM Plex Mono'", "monospace"]
+          },
+          borderRadius: {
+            none: "0px",
+            DEFAULT: "2px",
+            sm: "2px"
+          },
+          keyframes: {
+            kenburns: {
+              "0%": { transform: "scale(1) translate3d(0, 0, 0)" },
+              "100%": { transform: "scale(1.08) translate3d(-1.4%, -0.9%, 0)" }
+            },
+            kenburnsReverse: {
+              "0%": { transform: "scale(1.07) translate3d(1%, 0.6%, 0)" },
+              "100%": { transform: "scale(1) translate3d(0, 0, 0)" }
+            }
+          },
+          animation: {
+            kenburns: "kenburns 22s ease-out forwards",
+            kenburnsReverse: "kenburnsReverse 24s ease-out forwards"
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- React 18 & Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root {
+      --color-forest: #0f2a22;
+      --color-charcoal: #14171a;
+      --color-graphite: #23282c;
+      --color-mineral: #8b958f;
+      --color-sand: #e9e2d3;
+      --color-paper: #f5f1e8;
+      --color-copper: #b87333;
+      --color-signal: #5bd6a0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--color-forest);
+      color: var(--color-paper);
+    }
+
+    body {
+      overflow-x: hidden;
+      font-feature-settings: "kern" 1, "liga" 1;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    section[id] {
+      scroll-margin-top: 5.25rem;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-copper);
+      outline-offset: 3px;
+    }
+
+    /* Textura sutil de papel cartográfico */
+    .cartographic-paper {
+      background-image:
+        radial-gradient(rgba(15, 42, 34, 0.045) 0.75px, transparent 0.75px),
+        linear-gradient(to right, rgba(15, 42, 34, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 42, 34, 0.04) 1px, transparent 1px);
+      background-size: 14px 14px, 72px 72px, 72px 72px;
+    }
+
+    /* Grade cartográfica de coordenadas */
+    .cartographic-grid-dark {
+      background-image:
+        linear-gradient(to right, rgba(139, 149, 143, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(139, 149, 143, 0.08) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+
+    .cartographic-grid-light {
+      background-image:
+        linear-gradient(to right, rgba(15, 42, 34, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 42, 34, 0.07) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+
+    /* Animação de traçado das curvas de nível */
+    @keyframes drawContour {
+      0% {
+        stroke-dashoffset: 2400;
+        opacity: 0;
+      }
+      16% {
+        opacity: 1;
+      }
+      100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+    }
+
+    .contour-draw-path {
+      stroke-dasharray: 2400;
+      stroke-dashoffset: 2400;
+      animation: drawContour 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Máscara de subida para títulos monumentais */
+    .title-mask-line {
+      display: block;
+      overflow: hidden;
+    }
+
+    .title-mask-inner {
+      display: block;
+      transform: translateY(105%);
+      opacity: 0;
+      transition:
+        transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .is-visible .title-mask-inner,
+    .title-mask-immediate .title-mask-inner {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Transição suave de blocos ao entrar na viewport */
+    .reveal-block {
+      opacity: 0;
+      transform: translateY(22px);
+      transition:
+        opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal-block.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Barra de escala que se estende na rolagem */
+    .scale-bar-extend {
+      transform: scaleX(0.35);
+      transform-origin: left center;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .scale-bar-extend.is-visible {
+      transform: scaleX(1);
+    }
+
+    /* Drawer mobile com clip-path */
+    @keyframes clipRevealDrawer {
+      from {
+        clip-path: inset(0 0 100% 0);
+      }
+      to {
+        clip-path: inset(0 0 0% 0);
+      }
+    }
+
+    .mobile-drawer-clip {
+      animation: clipRevealDrawer 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      .animate-kenburns,
+      .animate-kenburnsReverse {
+        animation: none !important;
+      }
+      .contour-draw-path {
+        stroke-dasharray: none !important;
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+        opacity: 1 !important;
+      }
+      .reveal-block,
+      .title-mask-inner,
+      .scale-bar-extend {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .mobile-drawer-clip {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-forest font-sans text-paper selection:bg-copper selection:text-paper">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    /* ============================================================================
+       1. DADOS INSTITUCIONAIS CENTRALIZADOS (REGRA ESTRITA DE VERACIDADE)
+       Apenas fatos comprovados estão preenchidos. Todo o restante permanece vazio.
+       ============================================================================ */
+    const siteConfig = {
+      whatsappNumber: "5537999311006",
+      whatsappIsTemporary: true,
+      whatsappInitialMessage:
+        "Olá! Tenho interesse em conhecer melhor o trabalho da TOPOLON. Gostaria de obter mais informações."
+    };
+
+    function createWhatsAppUrl(message = siteConfig.whatsappInitialMessage) {
+      const digits = siteConfig.whatsappNumber.replace(/\D/g, "");
+      return "https://wa.me/" + digits + "?text=" + encodeURIComponent(message);
+    }
+
+    const COMPANY = {
+      name: "TOPOLON",
+      segment: "Topografia e aerolevantamento",
+      tagline: "",
+      about: "",
+      services: [],
+      credentials: {
+        legalName: "",
+        cnpj: "",
+        professionalRegistry: "",
+        technicalLead: "",
+        authorizations: [],
+        verified: false
+      },
+      portfolio: [],
+      contact: {
+        whatsapp: "",
+        email: "",
+        phone: "",
+        address: "",
+        instagram: ""
+      },
+      logo: ""
+    };
+
+    /* ============================================================================
+       2. REGISTRO CENTRAL DE FOTOGRAFIAS LOCAIS (/images/...)
+       ============================================================================ */
+    const IMAGES = {
+      hero: {
+        file: "./images/hero-territorio.jpg",
+        alt: "Vista aérea do cânion Blyde River, com encostas íngremes, vales e vegetação.",
+        section: "01 / Home (Hero)",
+        objectPosition: "center 55%",
+        credit: "Wynand Uys / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/landscape-photography-of-green-mountains-eexqLhY2vtE"
+      },
+      sobre: {
+        file: "./images/sobre-campo.jpg",
+        alt: "Vista aérea de campo e árvores nos Apalaches.",
+        section: "01 / Sobre",
+        objectPosition: "center 48%",
+        credit: "Alex Diaz / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/an-aerial-view-of-a-field-and-trees-auYVNdMzqRE"
+      },
+      atuacaoTopografia: {
+        file: "./images/atuacao-topografia.jpg",
+        alt: "Profissional utilizando uma estação total em campo aberto.",
+        section: "02.1 / Atuação — Topografia",
+        objectPosition: "center 52%",
+        credit: "Nazmul ahsan Meraz / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/surveyor-using-a-total-station-in-a-grassy-field-OIZPlqDEbPM"
+      },
+      atuacaoAerolevantamento: {
+        file: "./images/atuacao-aerolevantamento.jpg",
+        alt: "Drone com câmera voando sobre um campo, em fotografia de referência para aerolevantamento.",
+        section: "02.2 / Atuação — Aerolevantamento",
+        objectPosition: "center 48%",
+        credit: "Dylan Gorman / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/a-drone-flying-over-a-field-of-grass-rOB-w5Y9v6s"
+      },
+      tecnologiaFundo: {
+        file: "./images/tecnologia-fundo.jpg",
+        alt: "Carta topográfica impressa com curvas de nível e cotas altimétricas.",
+        section: "03 / Tecnologia e Precisão (Fundo)",
+        objectPosition: "center 50%",
+        credit: "Etienne Girardet / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/a-close-up-of-a-piece-of-paper-with-writing-on-it-LHkDi5Re7LM"
+      },
+      equipGnss: {
+        file: "./images/equip-gnss.jpg",
+        alt: "Profissional realizando levantamento com receptor GNSS em uma antiga via ferroviária.",
+        section: "03 / Tecnologia — Referência GNSS",
+        objectPosition: "center 44%",
+        credit: "Scott Blake / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/black-and-blue-fishing-rod-on-green-grass-field-RvOrXjGXmxc"
+      },
+      equipEstacao: {
+        file: "./images/equip-estacao.jpg",
+        alt: "Estação total Trimble S5 montada em tripé ao ar livre.",
+        section: "03 / Tecnologia — Estação Total",
+        objectPosition: "center 50%",
+        credit: "Nasim Uddin / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/a-yellow-surveying-instrument-stands-outdoors-MK2ZSaI0W2k"
+      },
+      equipDrone: {
+        file: "./images/equip-drone.jpg",
+        alt: "Drone com câmera em voo, fotografado contra vegetação e céu.",
+        section: "03 / Tecnologia — Plataforma Aérea",
+        objectPosition: "center 48%",
+        credit: "Andreas Schantl / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/dji-mavic-pro-drone-above-ground-tO2oretOqmo"
+      },
+      portfolioFaixa: {
+        file: "./images/portfolio-faixa.jpg",
+        alt: "Vista aérea de floresta e relevo montanhoso no Colorado.",
+        section: "05 / Portfólio (Faixa de abertura)",
+        objectPosition: "center 50%",
+        credit: "Bobby Thapa / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/an-aerial-view-of-a-pine-forest-in-the-mountains-J9dYnNV4cZI"
+      },
+      contatoFundo: {
+        file: "./images/contato-fundo.jpg",
+        alt: "Vista aérea de áreas rurais, campos e relevo ondulado.",
+        section: "06 / Contato (Fundo)",
+        objectPosition: "center 50%",
+        credit: "Douglas Williams / Unsplash",
+        license: "Unsplash License",
+        source: "https://unsplash.com/photos/aerial-photography-of-green-field-and-mountain-Kpepu2WpBTs"
+      }
+    };
+    /* ============================================================================
+       3. HOOKS DE MOVIMENTO, VIEWPORT E PARALLAX
+       ============================================================================ */
+    function usePrefersReducedMotion() {
+      const [reduced, setReduced] = useState(false);
+
+      useEffect(() => {
+        const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        setReduced(mq.matches);
+        const handler = (e) => setReduced(e.matches);
+        mq.addEventListener("change", handler);
+        return () => mq.removeEventListener("change", handler);
+      }, []);
+
+      return reduced;
+    }
+
+    function useIsDevMode() {
+      const [devMode, setDevMode] = useState(false);
+
+      useEffect(() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          setDevMode(params.get("dev") === "1");
+        } catch (err) {
+          setDevMode(false);
+        }
+      }, []);
+
+      return devMode;
+    }
+
+    function useInViewOnce(ref, rootMargin = "0px 0px -10% 0px") {
+      const [isVisible, setIsVisible] = useState(false);
+
+      useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            if (entry && entry.isIntersecting) {
+              setIsVisible(true);
+              observer.disconnect();
+            }
+          },
+          { rootMargin, threshold: 0.08 }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+      }, [ref, rootMargin]);
+
+      return isVisible;
+    }
+
+    function useParallaxOffset(ref, amplitudePx = 44, disabled = false) {
+      const [offset, setOffset] = useState(0);
+
+      useEffect(() => {
+        if (disabled) {
+          setOffset(0);
+          return;
+        }
+        let rafId = null;
+        const update = () => {
+          rafId = null;
+          const el = ref.current;
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          if (rect.bottom < -160 || rect.top > vh + 160) return;
+          const progress =
+            (rect.top + rect.height * 0.5 - vh * 0.5) / (vh * 0.5 + rect.height * 0.5);
+          const clamped = Math.max(-1, Math.min(1, progress));
+          setOffset(-clamped * amplitudePx);
+        };
+
+        const onScroll = () => {
+          if (!rafId) rafId = window.requestAnimationFrame(update);
+        };
+
+        update();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onScroll, { passive: true });
+        return () => {
+          window.removeEventListener("scroll", onScroll);
+          window.removeEventListener("resize", onScroll);
+          if (rafId) window.cancelAnimationFrame(rafId);
+        };
+      }, [ref, amplitudePx, disabled]);
+
+      return offset;
+    }
+
+    function Reveal({ children, delay = 0, className = "" }) {
+      const ref = useRef(null);
+      const visible = useInViewOnce(ref);
+
+      return (
+        <div
+          ref={ref}
+          style={{ transitionDelay: `${delay}ms` }}
+          className={`reveal-block ${visible ? "is-visible" : ""} ${className}`}
+        >
+          {children}
+        </div>
+      );
+    }
+
+    function MaskedHeading({ as = "h2", lines = [], immediate = false, className = "", id }) {
+      const ref = useRef(null);
+      const visible = useInViewOnce(ref);
+      const Tag = as;
+
+      return (
+        <Tag
+          id={id}
+          ref={ref}
+          className={`${immediate ? "title-mask-immediate" : visible ? "is-visible" : ""} ${className}`}
+        >
+          {lines.map((line, idx) => (
+            <span key={idx} className="title-mask-line">
+              <span
+                style={{ transitionDelay: `${idx * 95}ms` }}
+                className="title-mask-inner"
+              >
+                {line}
+              </span>
+            </span>
+          ))}
+        </Tag>
+      );
+    }
+
+    function MagneticButton({
+      children,
+      href,
+      type = "button",
+      onClick,
+      disabled = false,
+      variant = "primary",
+      className = "",
+      ariaDescribedBy,
+      target,
+      rel
+    }) {
+      const btnRef = useRef(null);
+      const reducedMotion = usePrefersReducedMotion();
+      const [offset, setOffset] = useState({ x: 0, y: 0 });
+      const [pressed, setPressed] = useState(false);
+
+      const handlePointerMove = (e) => {
+        if (reducedMotion || disabled || window.innerWidth < 1024) return;
+        const rect = btnRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
+        const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 10;
+        setOffset({
+          x: Math.max(-6, Math.min(6, dx)),
+          y: Math.max(-6, Math.min(6, dy))
+        });
+      };
+
+      const handlePointerLeave = () => {
+        setOffset({ x: 0, y: 0 });
+        setPressed(false);
+      };
+
+      const baseClass =
+        "group relative inline-flex min-h-[48px] items-center justify-center gap-3 overflow-hidden px-7 py-3.5 font-mono text-xs uppercase tracking-[0.18em] transition-colors duration-300 select-none";
+
+      const variantClass = disabled
+        ? "cursor-not-allowed border border-mineral/30 bg-graphite/60 text-mineral/60"
+        : variant === "primary"
+          ? "border border-copper bg-copper text-paper"
+          : "border border-paper/45 bg-charcoal/45 text-paper hover:border-copper";
+
+      const transformStyle = {
+        transform: `translate3d(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px, 0) scale(${
+          pressed && !disabled ? 0.97 : 1
+        })`,
+        transition:
+          offset.x === 0 && offset.y === 0
+            ? "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)"
+            : "transform 0.08s linear"
+      };
+
+      const innerContent = (
+        <>
+          {!disabled && (
+            <span
+              aria-hidden="true"
+              className={`absolute inset-0 -translate-x-full transition-transform duration-300 ease-out group-hover:translate-x-0 ${
+                variant === "primary" ? "bg-forest" : "bg-copper"
+              }`}
+            />
+          )}
+          <span className="relative z-10 inline-flex items-center gap-2.5">
+            {children}
+          </span>
+        </>
+      );
+
+      if (href) {
+        return (
+          <a
+            ref={btnRef}
+            href={href}
+            target={target}
+            rel={rel}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            onPointerDown={() => setPressed(true)}
+            onPointerUp={() => setPressed(false)}
+            style={transformStyle}
+            className={`${baseClass} ${variantClass} ${className}`}
+          >
+            {innerContent}
+          </a>
+        );
+      }
+
+      return (
+        <button
+          ref={btnRef}
+          type={type}
+          onClick={onClick}
+          disabled={disabled}
+          aria-describedby={ariaDescribedBy}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+          onPointerDown={() => setPressed(true)}
+          onPointerUp={() => setPressed(false)}
+          style={transformStyle}
+          className={`${baseClass} ${variantClass} ${className}`}
+        >
+          {innerContent}
+        </button>
+      );
+    }
+
+    /* ============================================================================
+       4. FOTOGRAFIAS LOCAIS E PARALLAX
+       ============================================================================ */
+    function ScenicMedia({
+      imageKey,
+      kenBurns = false,
+      kenBurnsReverse = false,
+      parallaxAmplitude = 42,
+      onAssetStatus,
+      className = ""
+    }) {
+      const asset = IMAGES[imageKey];
+      const wrapperRef = useRef(null);
+      const reducedMotion = usePrefersReducedMotion();
+      const [hasError, setHasError] = useState(false);
+
+      const parallaxY = useParallaxOffset(
+        wrapperRef,
+        parallaxAmplitude,
+        reducedMotion || parallaxAmplitude === 0
+      );
+
+      const handleImgLoad = () => {
+        if (onAssetStatus) onAssetStatus(imageKey, "arquivo-local-carregado");
+      };
+
+      const handleImgError = () => {
+        setHasError(true);
+        if (onAssetStatus) onAssetStatus(imageKey, "imagem-indisponivel");
+      };
+
+      const animClass = reducedMotion
+        ? ""
+        : kenBurns
+          ? "animate-kenburns"
+          : kenBurnsReverse
+            ? "animate-kenburnsReverse"
+            : "";
+
+      return (
+        <div
+          ref={wrapperRef}
+          className={`relative h-full w-full overflow-hidden bg-forest ${className}`}
+        >
+          <div
+            style={{
+              transform:
+                !reducedMotion && parallaxAmplitude !== 0
+                  ? `translate3d(0, ${parallaxY.toFixed(1)}px, 0) scale(1.14)`
+                  : undefined
+            }}
+            className="h-full w-full will-change-transform"
+          >
+            <div className={`h-full w-full ${animClass}`}>
+              <img
+                src={asset.file}
+                alt={asset.alt}
+                loading={imageKey === "hero" ? "eager" : "lazy"}
+                decoding="async"
+                onLoad={handleImgLoad}
+                onError={handleImgError}
+                style={{ objectPosition: asset.objectPosition }}
+                className={hasError ? "hidden" : "h-full w-full object-cover saturate-[0.88] contrast-[1.06]"}
+              />
+              {hasError && (
+                <div className="absolute inset-0 flex items-end bg-graphite p-4">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75">
+                    Fotografia indisponível
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ============================================================================
+       5. COMPONENTES CARTOGRÁFICOS (CONTOURFIELD, COORDRULER, SCALEBAR, 3D, PERFIL)
+       ============================================================================ */
+    function buildContourPaths(seed, levels) {
+      const cols = 42;
+      const rows = 28;
+      const width = 1200;
+      const height = 800;
+      const cellW = width / (cols - 1);
+      const cellH = height / (rows - 1);
+
+      const s1 = seed * 0.73 + 1.1;
+      const s2 = seed * 1.37 + 2.4;
+      const s3 = seed * 0.41 + 0.8;
+
+      const heightAt = (gx, gy) => {
+        const nx = gx / cols;
+        const ny = gy / rows;
+        const ridge1 = Math.sin(nx * 4.4 + s1) * Math.cos(ny * 3.8 + s2) * 0.45;
+        const ridge2 = Math.sin((nx * 2.3 + ny * 3.1) * 2.1 + s3) * 0.3;
+        const valley = Math.cos((nx - 0.52) * 5.2 + Math.sin(ny * 3.5 + s1)) * 0.25;
+        return ridge1 + ridge2 + valley;
+      };
+
+      const grid = [];
+      for (let y = 0; y < rows; y++) {
+        const row = [];
+        for (let x = 0; x < cols; x++) {
+          row.push(heightAt(x, y));
+        }
+        grid.push(row);
+      }
+
+      const interp = (v1, v2, threshold) => {
+        const diff = v2 - v1;
+        if (Math.abs(diff) < 1e-6) return 0.5;
+        return Math.max(0, Math.min(1, (threshold - v1) / diff));
+      };
+
+      return levels.map((threshold, idx) => {
+        const segments = [];
+
+        for (let y = 0; y < rows - 1; y++) {
+          const rowTop = grid[y];
+          const rowBot = grid[y + 1];
+
+          for (let x = 0; x < cols - 1; x++) {
+            const tl = rowTop[x];
+            const tr = rowTop[x + 1];
+            const br = rowBot[x + 1];
+            const bl = rowBot[x];
+
+            const state =
+              (tl >= threshold ? 8 : 0) |
+              (tr >= threshold ? 4 : 0) |
+              (br >= threshold ? 2 : 0) |
+              (bl >= threshold ? 1 : 0);
+
+            if (state === 0 || state === 15) continue;
+
+            const x0 = x * cellW;
+            const y0 = y * cellH;
+
+            const top = () => [x0 + interp(tl, tr, threshold) * cellW, y0];
+            const right = () => [x0 + cellW, y0 + interp(tr, br, threshold) * cellH];
+            const bottom = () => [x0 + interp(bl, br, threshold) * cellW, y0 + cellH];
+            const left = () => [x0, y0 + interp(tl, bl, threshold) * cellH];
+
+            const addSeg = (p1, p2) => {
+              segments.push(
+                `M${p1[0].toFixed(1)},${p1[1].toFixed(1)}L${p2[0].toFixed(1)},${p2[1].toFixed(1)}`
+              );
+            };
+
+            switch (state) {
+              case 1:
+              case 14:
+                addSeg(left(), bottom());
+                break;
+              case 2:
+              case 13:
+                addSeg(bottom(), right());
+                break;
+              case 3:
+              case 12:
+                addSeg(left(), right());
+                break;
+              case 4:
+              case 11:
+                addSeg(top(), right());
+                break;
+              case 5:
+                addSeg(left(), top());
+                addSeg(bottom(), right());
+                break;
+              case 6:
+              case 9:
+                addSeg(top(), bottom());
+                break;
+              case 7:
+              case 8:
+                addSeg(left(), top());
+                break;
+              case 10:
+                addSeg(top(), right());
+                addSeg(left(), bottom());
+                break;
+            }
+          }
+        }
+
+        return {
+          d: segments.join(""),
+          major: idx % 3 === 0
+        };
+      });
+    }
+
+    function ContourField({
+      variant = "dark",
+      density = "medium",
+      seed = 14,
+      drawOnView = false,
+      parallax = false,
+      className = ""
+    }) {
+      const containerRef = useRef(null);
+      const reducedMotion = usePrefersReducedMotion();
+      const inView = useInViewOnce(containerRef, "0px 0px -5% 0px");
+      const parallaxY = useParallaxOffset(containerRef, 24, !parallax || reducedMotion);
+
+      const paths = useMemo(() => {
+        const levelsByDensity = {
+          low: [-0.55, -0.25, 0.05, 0.35, 0.65],
+          medium: [-0.65, -0.45, -0.25, -0.05, 0.15, 0.35, 0.55, 0.72],
+          high: [-0.72, -0.58, -0.44, -0.3, -0.16, -0.02, 0.12, 0.26, 0.4, 0.54, 0.68]
+        };
+        return buildContourPaths(seed, levelsByDensity[density] || levelsByDensity.medium);
+      }, [seed, density]);
+
+      const strokeConfig = {
+        dark: {
+          major: "rgba(139, 149, 143, 0.14)",
+          minor: "rgba(139, 149, 143, 0.06)"
+        },
+        light: {
+          major: "rgba(15, 42, 34, 0.13)",
+          minor: "rgba(15, 42, 34, 0.055)"
+        },
+        copper: {
+          major: "rgba(184, 115, 51, 0.52)",
+          minor: "rgba(184, 115, 51, 0.22)"
+        }
+      }[variant];
+
+      const shouldAnimateDraw = drawOnView && inView && !reducedMotion;
+
+      return (
+        <div
+          ref={containerRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${className}`}
+        >
+          <svg
+            viewBox="0 0 1200 800"
+            preserveAspectRatio="xMidYMid slice"
+            style={{
+              transform:
+                parallax && !reducedMotion
+                  ? `translate3d(0, ${parallaxY.toFixed(1)}px, 0) scale(1.06)`
+                  : undefined
+            }}
+            className="h-full w-full will-change-transform"
+          >
+            {paths.map((contour, index) => {
+              if (!contour.d) return null;
+              return (
+                <path
+                  key={index}
+                  d={contour.d}
+                  fill="none"
+                  stroke={contour.major ? strokeConfig.major : strokeConfig.minor}
+                  strokeWidth={contour.major ? 1.3 : 0.75}
+                  style={
+                    shouldAnimateDraw
+                      ? { animationDelay: `${index * 110}ms` }
+                      : undefined
+                  }
+                  className={shouldAnimateDraw ? "contour-draw-path" : ""}
+                />
+              );
+            })}
+          </svg>
+        </div>
+      );
+    }
+
+    function CoordRuler({ orientation, theme = "dark", className = "" }) {
+      const reducedMotion = usePrefersReducedMotion();
+      const [tickProgress, setTickProgress] = useState(0);
+
+      useEffect(() => {
+        if (reducedMotion) {
+          setTickProgress(1);
+          return;
+        }
+        let start = null;
+        let raf = null;
+        const step = (ts) => {
+          if (!start) start = ts;
+          const p = Math.min(1, (ts - start) / 1400);
+          setTickProgress(p);
+          if (p < 1) raf = window.requestAnimationFrame(step);
+        };
+        raf = window.requestAnimationFrame(step);
+        return () => {
+          if (raf) window.cancelAnimationFrame(raf);
+        };
+      }, [reducedMotion]);
+
+      const verticalTicks = [
+        { deg: 19, min: 54, sec: Math.round(30 * tickProgress), hemi: "S", major: true },
+        { deg: 19, min: 54, sec: 45, hemi: "S", major: false },
+        { deg: 19, min: 55, sec: Math.round(12 * tickProgress), hemi: "S", major: true },
+        { deg: 19, min: 55, sec: 30, hemi: "S", major: false },
+        { deg: 19, min: 55, sec: Math.round(48 * tickProgress), hemi: "S", major: true },
+        { deg: 19, min: 56, sec: 0, hemi: "S", major: false },
+        { deg: 19, min: 56, sec: Math.round(15 * tickProgress), hemi: "S", major: true }
+      ];
+
+      const horizontalTicks = [
+        { deg: 43, min: 56, sec: Math.round(30 * tickProgress), hemi: "W", major: true },
+        { deg: 43, min: 56, sec: 15, hemi: "W", major: false },
+        { deg: 43, min: 56, sec: Math.round(10 * tickProgress), hemi: "W", major: true },
+        { deg: 43, min: 55, sec: 45, hemi: "W", major: false },
+        { deg: 43, min: 55, sec: Math.round(30 * tickProgress), hemi: "W", major: true },
+        { deg: 43, min: 55, sec: 15, hemi: "W", major: false },
+        { deg: 43, min: 55, sec: Math.round(18 * tickProgress), hemi: "W", major: true },
+        { deg: 43, min: 54, sec: 45, hemi: "W", major: false },
+        { deg: 43, min: 54, sec: Math.round(30 * tickProgress), hemi: "W", major: true }
+      ];
+
+      const fmt = (t) =>
+        `${t.deg}°${String(t.min).padStart(2, "0")}′${String(t.sec).padStart(2, "0")}″${t.hemi}`;
+
+      const lineTone =
+        theme === "dark"
+          ? "border-mineral/25 text-mineral/80"
+          : "border-forest/20 text-forest/65";
+      const tickTone = theme === "dark" ? "bg-mineral/50" : "bg-forest/35";
+
+      if (orientation === "vertical") {
+        return (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none hidden select-none flex-col justify-between border-r py-12 lg:flex ${lineTone} ${className}`}
+          >
+            {verticalTicks.map((tick, idx) => {
+              const revealed = tickProgress >= idx / verticalTicks.length;
+              return (
+                <div
+                  key={idx}
+                  style={{ opacity: revealed ? 1 : 0, transition: "opacity 0.35s ease" }}
+                  className="flex items-center gap-2"
+                >
+                  <span
+                    className={`block h-[1px] ${tick.major ? "w-3.5" : "w-2"} ${tickTone}`}
+                  />
+                  {tick.major && (
+                    <span className="font-mono text-[10px] tracking-[0.14em] [writing-mode:vertical-rl] rotate-180">
+                      {fmt(tick)}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      }
+
+      return (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none flex select-none items-center justify-between border-t px-4 py-2 sm:px-8 ${lineTone} ${className}`}
+        >
+          {horizontalTicks.map((tick, idx) => {
+            const revealed = tickProgress >= idx / horizontalTicks.length;
+            return (
+              <div
+                key={idx}
+                style={{ opacity: revealed ? 1 : 0, transition: "opacity 0.35s ease" }}
+                className={`flex flex-col items-center gap-1 ${
+                  idx % 2 !== 0 ? "hidden sm:flex" : "flex"
+                }`}
+              >
+                <span
+                  className={`block w-[1px] ${tick.major ? "h-2.5" : "h-1.5"} ${tickTone}`}
+                />
+                {tick.major && (
+                  <span className="font-mono text-[10px] tracking-[0.14em]">
+                    {fmt(tick)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function RegistrationMarks({ tone = "light", label, animated = false }) {
+      const ref = useRef(null);
+      const visible = useInViewOnce(ref);
+      const active = !animated || visible;
+
+      const colorClass =
+        tone === "copper"
+          ? "border-copper text-copper"
+          : tone === "dark"
+            ? "border-forest/65 text-forest/75"
+            : "border-paper/75 text-paper/85";
+
+      return (
+        <div
+          ref={ref}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20"
+        >
+          <span
+            style={{
+              opacity: active ? 1 : 0,
+              transform: active ? "translate(0,0)" : "translate(-6px,-6px)",
+              transition: "all 0.55s cubic-bezier(0.22,1,0.36,1)"
+            }}
+            className={`absolute left-3 top-3 h-3.5 w-3.5 border-l border-t ${colorClass}`}
+          />
+          <span
+            style={{
+              opacity: active ? 1 : 0,
+              transform: active ? "translate(0,0)" : "translate(6px,-6px)",
+              transition: "all 0.55s cubic-bezier(0.22,1,0.36,1) 0.08s"
+            }}
+            className={`absolute right-3 top-3 h-3.5 w-3.5 border-r border-t ${colorClass}`}
+          />
+          <span
+            style={{
+              opacity: active ? 1 : 0,
+              transform: active ? "translate(0,0)" : "translate(-6px,6px)",
+              transition: "all 0.55s cubic-bezier(0.22,1,0.36,1) 0.16s"
+            }}
+            className={`absolute bottom-3 left-3 h-3.5 w-3.5 border-b border-l ${colorClass}`}
+          />
+          <span
+            style={{
+              opacity: active ? 1 : 0,
+              transform: active ? "translate(0,0)" : "translate(6px,6px)",
+              transition: "all 0.55s cubic-bezier(0.22,1,0.36,1) 0.24s"
+            }}
+            className={`absolute bottom-3 right-3 h-3.5 w-3.5 border-b border-r ${colorClass}`}
+          />
+
+          {label && (
+            <span
+              className={`absolute left-8 top-2.5 font-mono text-[10px] uppercase tracking-[0.18em] ${colorClass}`}
+            >
+              {label}
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    function ScaleBar({ variant = "dark", chapter, datum, scaleLabel }) {
+      const ref = useRef(null);
+      const visible = useInViewOnce(ref);
+
+      const wrapperClass =
+        variant === "dark"
+          ? "bg-charcoal text-mineral border-mineral/20"
+          : "bg-sand text-forest/80 border-forest/15";
+
+      const barFilled = variant === "dark" ? "bg-mineral/75" : "bg-forest/75";
+      const barEmpty =
+        variant === "dark"
+          ? "border border-mineral/50 bg-transparent"
+          : "border border-forest/45 bg-transparent";
+
+      return (
+        <div
+          ref={ref}
+          role="separator"
+          aria-label={`${chapter} — Escala gráfica ${scaleLabel}`}
+          className={`border-y ${wrapperClass}`}
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8 lg:px-12">
+            <div className="flex items-center gap-3">
+              <span className="inline-block h-1.5 w-1.5 bg-copper" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em]">
+                {chapter}
+              </span>
+            </div>
+
+            <div aria-hidden="true" className="hidden items-center gap-3 md:flex">
+              <span className="font-mono text-[10px] tracking-[0.14em]">0</span>
+              <div
+                className={`scale-bar-extend flex h-1.5 w-40 overflow-hidden ${
+                  visible ? "is-visible" : ""
+                }`}
+              >
+                <span className={`w-1/4 ${barFilled}`} />
+                <span className={`w-1/4 ${barEmpty}`} />
+                <span className={`w-1/2 ${barFilled}`} />
+              </div>
+              <span className="font-mono text-[10px] tracking-[0.14em]">
+                ESC {scaleLabel}
+              </span>
+            </div>
+
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] opacity-80">
+              {datum}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    function ElevationProfile() {
+      const [activeIndex, setActiveIndex] = useState(2);
+
+      const stations = [
+        { id: "EST-01", km: "0+000", x: 40, y: 152, elevation: "742,40 m", feature: "Fundo de vale / drenagem" },
+        { id: "EST-02", km: "0+240", x: 185, y: 118, elevation: "768,15 m", feature: "Meia-encosta suave" },
+        { id: "EST-03", km: "0+480", x: 335, y: 66, elevation: "812,90 m", feature: "Linha de cumeada" },
+        { id: "EST-04", km: "0+720", x: 495, y: 92, elevation: "791,30 m", feature: "Patamar intermediário" },
+        { id: "EST-05", km: "0+960", x: 645, y: 44, elevation: "834,65 m", feature: "Ponto culminante" },
+        { id: "EST-06", km: "1+200", x: 780, y: 108, elevation: "776,80 m", feature: "Vertente leste" }
+      ];
+
+      const profileLine =
+        "M 40 152 C 95 148, 140 132, 185 118 C 240 100, 285 68, 335 66 C 390 64, 445 96, 495 92 C 550 88, 595 46, 645 44 C 695 42, 738 86, 780 108";
+      const profileArea = `${profileLine} L 780 185 L 40 185 Z`;
+      const activeStation = stations[activeIndex] || stations[0];
+
+      return (
+        <div className="border border-mineral/25 bg-graphite/75 p-4 backdrop-blur-xs sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-mineral/20 pb-3">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-mineral">
+                PERFIL LONGITUDINAL ILUSTRATIVO · SEÇÃO A—A&prime;
+              </p>
+              <p className="mt-0.5 text-xs text-paper/75">
+                Clique em uma estaca para inspecionar a cota altimétrica relativa
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 border border-mineral/25 bg-charcoal px-3 py-1.5 font-mono text-[11px]">
+              <span className="text-signal">{activeStation.id}</span>
+              <span className="text-mineral">|</span>
+              <span className="text-paper">{activeStation.elevation}</span>
+            </div>
+          </div>
+
+          <svg
+            viewBox="0 0 820 210"
+            className="h-auto w-full overflow-visible"
+            role="img"
+            aria-label="Perfil altimétrico longitudinal ilustrativo entre 742,40 m e 834,65 m"
+          >
+            <defs>
+              <linearGradient id="elevationFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#B87333" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#0F2A22" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+
+            {[50, 95, 140, 185].map((yPos, idx) => (
+              <g key={yPos}>
+                <line
+                  x1={40}
+                  y1={yPos}
+                  x2={780}
+                  y2={yPos}
+                  stroke="rgba(139,149,143,0.18)"
+                  strokeDasharray={idx === 3 ? undefined : "3 4"}
+                  strokeWidth={1}
+                />
+                <text
+                  x={8}
+                  y={yPos + 3}
+                  fill="rgba(139,149,143,0.75)"
+                  fontSize="9"
+                  fontFamily="'IBM Plex Mono', monospace"
+                >
+                  {830 - idx * 30}m
+                </text>
+              </g>
+            ))}
+
+            <path d={profileArea} fill="url(#elevationFill)" />
+            <path d={profileLine} fill="none" stroke="#B87333" strokeWidth={2} />
+
+            {stations.map((station, idx) => {
+              const isSelected = idx === activeIndex;
+              return (
+                <g
+                  key={station.id}
+                  className="cursor-pointer"
+                  onClick={() => setActiveIndex(idx)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                >
+                  <line
+                    x1={station.x}
+                    y1={station.y}
+                    x2={station.x}
+                    y2={185}
+                    stroke={isSelected ? "#5BD6A0" : "rgba(139,149,143,0.28)"}
+                    strokeWidth={isSelected ? 1.3 : 0.8}
+                  />
+                  <circle
+                    cx={station.x}
+                    cy={station.y}
+                    r={isSelected ? 5.2 : 3.5}
+                    fill={isSelected ? "#5BD6A0" : "#14171A"}
+                    stroke={isSelected ? "#14171A" : "#B87333"}
+                    strokeWidth={1.5}
+                  />
+                  <text
+                    x={station.x}
+                    y={202}
+                    textAnchor="middle"
+                    fill={isSelected ? "#F5F1E8" : "rgba(139,149,143,0.75)"}
+                    fontSize="9"
+                    fontFamily="'IBM Plex Mono', monospace"
+                  >
+                    {station.km}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-mineral/15 pt-3">
+            <div className="flex flex-wrap gap-1.5">
+              {stations.map((station, idx) => {
+                const active = idx === activeIndex;
+                return (
+                  <button
+                    key={station.id}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    aria-pressed={active}
+                    className={`min-h-[36px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                      active
+                        ? "border-signal bg-signal/15 text-signal"
+                        : "border-mineral/25 bg-charcoal/70 text-mineral hover:border-copper hover:text-paper"
+                    }`}
+                  >
+                    {station.km}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-mineral">
+              {activeStation.feature}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    function TerrainMesh() {
+      const containerRef = useRef(null);
+      const reducedMotion = usePrefersReducedMotion();
+      const [layer, setLayer] = useState("wireframe");
+      const [yaw, setYaw] = useState(0);
+      const [pitch, setPitch] = useState(0);
+      const [autoSpin, setAutoSpin] = useState(0);
+      const [isHovering, setIsHovering] = useState(false);
+
+      useEffect(() => {
+        if (reducedMotion) return;
+        let rafId = null;
+        let lastTime = performance.now();
+
+        const tick = (now) => {
+          const dt = (now - lastTime) / 1000;
+          lastTime = now;
+
+          const el = containerRef.current;
+          if (el && !isHovering) {
+            const rect = el.getBoundingClientRect();
+            const inViewport = rect.bottom > 0 && rect.top < window.innerHeight;
+            if (inViewport) {
+              setAutoSpin((prev) => prev + dt * 0.22);
+            }
+          }
+          rafId = window.requestAnimationFrame(tick);
+        };
+
+        rafId = window.requestAnimationFrame(tick);
+        return () => {
+          if (rafId) window.cancelAnimationFrame(rafId);
+        };
+      }, [reducedMotion, isHovering]);
+
+      const cols = 24;
+      const rows = 24;
+
+      const { grid, minZ, maxZ } = useMemo(() => {
+        const raw = [];
+        let low = Infinity;
+        let high = -Infinity;
+
+        for (let r = 0; r < rows; r++) {
+          const row = [];
+          for (let c = 0; c < cols; c++) {
+            const nx = (c / (cols - 1)) * 2 - 1;
+            const ny = (r / (rows - 1)) * 2 - 1;
+            const peakA = Math.exp(-((nx + 0.35) ** 2 + (ny + 0.25) ** 2) * 3.8) * 1.15;
+            const peakB = Math.exp(-((nx - 0.42) ** 2 + (ny - 0.3) ** 2) * 4.5) * 0.9;
+            const ridge = Math.sin(nx * 3.2 + ny * 2.1) * 0.14;
+            const valley = -Math.exp(-((nx - ny * 0.6) ** 2) * 9) * 0.28;
+            const z = peakA + peakB + ridge + valley;
+            if (z < low) low = z;
+            if (z > high) high = z;
+            row.push(z);
+          }
+          raw.push(row);
+        }
+
+        return { grid: raw, minZ: low, maxZ: high };
+      }, []);
+
+      const effectiveYaw = reducedMotion ? 0 : yaw + Math.sin(autoSpin) * 0.22;
+      const effectivePitch = reducedMotion ? 0 : pitch;
+
+      const projected = useMemo(() => {
+        const centerX = 360;
+        const centerY = 235;
+        const span = 215;
+        const angle = 0.68 + effectiveYaw * 0.32;
+        const tilt = 0.52 + effectivePitch * 0.14;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        return grid.map((row, r) =>
+          row.map((z, c) => {
+            const nx = (c / (cols - 1)) * 2 - 1;
+            const ny = (r / (rows - 1)) * 2 - 1;
+            const zNorm = (z - minZ) / Math.max(0.001, maxZ - minZ);
+            const rx = nx * cosA - ny * sinA;
+            const ry = nx * sinA + ny * cosA;
+            const sx = centerX + rx * span;
+            const sy = centerY + ry * span * tilt - zNorm * 95;
+            return { sx, sy, zNorm };
+          })
+        );
+      }, [grid, minZ, maxZ, effectiveYaw, effectivePitch]);
+
+      const handlePointerMove = (e) => {
+        if (reducedMotion) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const relY = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+        setYaw(Math.max(-1, Math.min(1, relX)));
+        setPitch(Math.max(-1, Math.min(1, relY)));
+      };
+
+      const handlePointerLeave = () => {
+        setIsHovering(false);
+        setYaw(0);
+        setPitch(0);
+      };
+
+      const modes = [
+        { id: "wireframe", label: "Malha 3D" },
+        { id: "contours", label: "Curvas" },
+        { id: "pointcloud", label: "Nuvem de pontos" }
+      ];
+
+      return (
+        <div ref={containerRef} className="border border-mineral/25 bg-charcoal/90 backdrop-blur-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-mineral/20 px-4 py-3 sm:px-5">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 bg-signal" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-paper">
+                MODELO DIGITAL DE ELEVAÇÃO · SIMULAÇÃO DIDÁTICA
+              </span>
+            </div>
+
+            <div role="group" aria-label="Modo de visualização do terreno" className="flex flex-wrap gap-1">
+              {modes.map((mode) => {
+                const active = layer === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setLayer(mode.id)}
+                    aria-pressed={active}
+                    className={`min-h-[36px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                      active
+                        ? "border-copper bg-copper text-paper"
+                        : "border-mineral/25 bg-graphite/60 text-mineral hover:border-mineral/60 hover:text-paper"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            onPointerEnter={() => setIsHovering(true)}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            className="relative aspect-[16/10] w-full overflow-hidden cartographic-grid-dark"
+          >
+            <svg
+              viewBox="0 0 720 420"
+              className="h-full w-full"
+              role="img"
+              aria-label="Representação isométrica ilustrativa de superfície altimétrica"
+            >
+              {projected[0] && projected[rows - 1] && (
+                <polygon
+                  points={`
+                    ${projected[0][0].sx.toFixed(1)},${(projected[0][0].sy + 48).toFixed(1)}
+                    ${projected[0][cols - 1].sx.toFixed(1)},${(projected[0][cols - 1].sy + 48).toFixed(1)}
+                    ${projected[rows - 1][cols - 1].sx.toFixed(1)},${(projected[rows - 1][cols - 1].sy + 48).toFixed(1)}
+                    ${projected[rows - 1][0].sx.toFixed(1)},${(projected[rows - 1][0].sy + 48).toFixed(1)}
+                  `}
+                  fill="rgba(15, 42, 34, 0.45)"
+                  stroke="rgba(139, 149, 143, 0.25)"
+                  strokeDasharray="3 3"
+                  strokeWidth={1}
+                />
+              )}
+
+              {layer !== "pointcloud" &&
+                projected.map((row, r) => {
+                  if (layer === "contours" && r % 2 !== 0) return null;
+                  const d = row
+                    .map((pt, idx) => `${idx === 0 ? "M" : "L"}${pt.sx.toFixed(1)},${pt.sy.toFixed(1)}`)
+                    .join(" ");
+                  const avgZ = row.reduce((acc, p) => acc + p.zNorm, 0) / row.length;
+
+                  return (
+                    <path
+                      key={`r-${r}`}
+                      d={d}
+                      fill="none"
+                      stroke={avgZ > 0.48 ? "rgba(184, 115, 51, 0.88)" : "rgba(139, 149, 143, 0.44)"}
+                      strokeWidth={avgZ > 0.48 ? 1.35 : 0.85}
+                    />
+                  );
+                })}
+
+              {layer === "wireframe" &&
+                Array.from({ length: cols }).map((_, c) => {
+                  if (c % 2 !== 0) return null;
+                  const d = projected
+                    .map((row, r) => {
+                      const pt = row[c];
+                      return `${r === 0 ? "M" : "L"}${pt.sx.toFixed(1)},${pt.sy.toFixed(1)}`;
+                    })
+                    .join(" ");
+
+                  return (
+                    <path
+                      key={`c-${c}`}
+                      d={d}
+                      fill="none"
+                      stroke="rgba(91, 214, 160, 0.22)"
+                      strokeWidth={0.75}
+                    />
+                  );
+                })}
+
+              {layer === "pointcloud" &&
+                projected.map((row, r) =>
+                  row.map((pt, c) => {
+                    const fill =
+                      pt.zNorm > 0.65 ? "#B87333" : pt.zNorm > 0.35 ? "#5BD6A0" : "#8B958F";
+                    return (
+                      <circle
+                        key={`p-${r}-${c}`}
+                        cx={pt.sx.toFixed(1)}
+                        cy={pt.sy.toFixed(1)}
+                        r={pt.zNorm > 0.6 ? 2.1 : 1.5}
+                        fill={fill}
+                        fillOpacity={0.88}
+                      />
+                    );
+                  })
+                )}
+            </svg>
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-mineral/20 bg-charcoal/85 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-mineral">
+              <span>
+                {reducedMotion
+                  ? "PROJEÇÃO ISOMÉTRICA ESTÁTICA"
+                  : "MOVA O CURSOR SOBRE A MALHA PARA INSPECIONAR RELEVO"}
+              </span>
+              <span className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 bg-copper" /> COTA ALTA
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 bg-signal" /> COTA MÉDIA
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 bg-mineral" /> TALVEGUE
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function EmptyStateField({ fieldLabel, theme = "light", compact = false, devMode = false, className = "" }) {
+      if (!devMode) return null;
+
+      const toneClass =
+        theme === "dark"
+          ? "border-mineral/45 bg-graphite/50 text-mineral"
+          : "border-mineral/60 bg-paper/80 text-charcoal/75";
+
+      return (
+        <div
+          className={`border border-dashed ${toneClass} ${
+            compact ? "px-3 py-2" : "px-4 py-3.5"
+          } ${className}`}
+        >
+          <div className="flex items-start gap-2.5">
+            <span className="mt-1 inline-block h-2 w-2 shrink-0 border border-copper" aria-hidden="true" />
+            <div className="space-y-0.5">
+              {fieldLabel && (
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] opacity-80">
+                  {fieldLabel}
+                </p>
+              )}
+              <p className="font-mono text-[11px] uppercase tracking-[0.15em]">
+                INFORMAÇÃO A SER FORNECIDA PELA TOPOLON
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ============================================================================
+       6. SEÇÕES PRINCIPAIS DA PÁGINA
+       ============================================================================ */
+    function Header() {
+      const [scrolled, setScrolled] = useState(false);
+      const [activeId, setActiveId] = useState("");
+      const [menuOpen, setMenuOpen] = useState(false);
+
+      const openButtonRef = useRef(null);
+      const closeButtonRef = useRef(null);
+      const drawerRef = useRef(null);
+
+      const navItems = [
+        { id: "sobre", code: "01", label: "Sobre" },
+        { id: "atuacao", code: "02", label: "Atuação" },
+        { id: "tecnologia", code: "03", label: "Tecnologia" },
+        { id: "credenciais", code: "04", label: "Credenciais" },
+        { id: "portfolio", code: "05", label: "Portfólio" }
+      ];
+
+      useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 48);
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+      }, []);
+
+      useEffect(() => {
+        const sectionIds = ["inicio", ...navItems.map((i) => i.id), "contato"];
+        const elements = sectionIds
+          .map((id) => document.getElementById(id))
+          .filter(Boolean);
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            const visible = entries
+              .filter((e) => e.isIntersecting)
+              .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+            if (visible[0]?.target?.id) {
+              setActiveId(visible[0].target.id);
+            }
+          },
+          { rootMargin: "-25% 0px -55% 0px", threshold: [0.1, 0.35, 0.6] }
+        );
+
+        elements.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+      }, []);
+
+      useEffect(() => {
+        if (!menuOpen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        closeButtonRef.current?.focus();
+
+        const handleKeyDown = (e) => {
+          if (e.key === "Escape") {
+            setMenuOpen(false);
+            return;
+          }
+          if (e.key === "Tab" && drawerRef.current) {
+            const focusables = drawerRef.current.querySelectorAll(
+              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            );
+            if (!focusables.length) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+          document.body.style.overflow = prevOverflow;
+          window.removeEventListener("keydown", handleKeyDown);
+          openButtonRef.current?.focus();
+        };
+      }, [menuOpen]);
+
+      return (
+        <>
+          <header
+            className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+              scrolled
+                ? "border-b border-mineral/20 bg-forest/95 backdrop-blur-md"
+                : "border-b border-mineral/15 bg-forest/35 backdrop-blur-[2px]"
+            }`}
+          >
+            <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+              <a
+                href="#inicio"
+                className="inline-flex min-h-[44px] items-center gap-3"
+                aria-label="TOPOLON — Ir para o início"
+              >
+                <svg viewBox="0 0 36 36" className="h-8 w-8 shrink-0" fill="none" aria-hidden="true">
+                  <rect x="0.5" y="0.5" width="35" height="35" stroke="rgba(139,149,143,0.4)" />
+                  <path d="M5 25C10 22 12 13 18 12C24 11 26 7 31 6" stroke="#B87333" strokeWidth="1.6" />
+                  <path
+                    d="M5 30C12 27 15 19 21 18C26 17 28 13 31 12"
+                    stroke="#E9E2D3"
+                    strokeOpacity="0.65"
+                    strokeWidth="1"
+                  />
+                  <circle cx="18" cy="12" r="1.8" fill="#5BD6A0" />
+                </svg>
+                <div className="flex flex-col">
+                  <span className="font-mono text-base font-medium tracking-[0.26em] text-paper">
+                    {COMPANY.name}
+                  </span>
+                  <span className="hidden font-mono text-[9px] uppercase tracking-[0.18em] text-mineral sm:block">
+                    TOPOGRAFIA · AEROLEVANTAMENTO
+                  </span>
+                </div>
+              </a>
+
+              <nav aria-label="Navegação principal" className="hidden items-center gap-7 lg:flex">
+                {navItems.map((item) => {
+                  const isActive = activeId === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`group relative inline-flex min-h-[44px] items-center gap-1.5 font-mono text-xs uppercase tracking-[0.16em] transition-colors ${
+                        isActive ? "text-paper" : "text-mineral hover:text-paper"
+                      }`}
+                    >
+                      <span className={isActive ? "text-signal" : "text-copper"}>{item.code}</span>
+                      <span>{item.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-x-0 bottom-1.5 h-[1.5px] bg-copper transition-transform duration-300 origin-left ${
+                          isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+                        }`}
+                      />
+                    </a>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-3">
+                <a
+                  href={createWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir WhatsApp de teste temporário"
+                  className="hidden min-h-[44px] items-center border border-copper bg-copper px-5 py-2.5 font-mono text-xs uppercase tracking-[0.16em] text-paper transition-colors hover:bg-copper/90 sm:inline-flex"
+                >
+                  WhatsApp de teste
+                </a>
+
+                <button
+                  ref={openButtonRef}
+                  type="button"
+                  onClick={() => setMenuOpen(true)}
+                  aria-expanded={menuOpen}
+                  aria-controls="menu-mobile"
+                  aria-label="Abrir menu de navegação"
+                  className="inline-flex h-11 w-11 items-center justify-center border border-mineral/30 bg-charcoal/50 text-paper transition-colors hover:border-copper lg:hidden"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                    <line x1="3" y1="7" x2="21" y2="7" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="17" x2="21" y2="17" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {menuOpen && (
+            <div
+              id="menu-mobile"
+              ref={drawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu de navegação"
+              className="mobile-drawer-clip fixed inset-0 z-[60] flex flex-col justify-between bg-charcoal px-6 py-6 text-paper lg:hidden"
+            >
+              <div className="flex items-center justify-between border-b border-mineral/20 pb-5">
+                <span className="font-mono text-sm tracking-[0.26em] text-paper">{COMPANY.name}</span>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Fechar menu de navegação"
+                  className="inline-flex h-11 w-11 items-center justify-center border border-mineral/30 text-paper hover:border-copper"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                  </svg>
+                </button>
+              </div>
+
+              <nav aria-label="Links móveis" className="my-auto flex flex-col divide-y divide-mineral/15">
+                {navItems.map((item, idx) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={() => setMenuOpen(false)}
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    className="flex min-h-[56px] items-center justify-between py-3 font-display text-2xl font-light text-paper transition-colors hover:text-copper"
+                  >
+                    <span>{item.label}</span>
+                    <span className="font-mono text-xs tracking-[0.18em] text-copper">{item.code}</span>
+                  </a>
+                ))}
+              </nav>
+
+              <div className="space-y-4 border-t border-mineral/20 pt-5">
+                <a
+                  href={createWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir WhatsApp de teste temporário"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-[48px] w-full items-center justify-center border border-copper bg-copper px-5 py-3 font-mono text-xs uppercase tracking-[0.18em] text-paper"
+                >
+                  WhatsApp de teste
+                </a>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-mineral">
+                  ESC 1:2.000 · SIRGAS 2000
+                </p>
+              </div>
+            </div>
+          )}
+        </>
+      );
+    }
+
+    function HeroSection({ onAssetStatus }) {
+      const subtitle =
+        COMPANY.tagline.trim() ||
+        "A TOPOLON atua com topografia e possui registro como empresa executante de aerolevantamento.";
+
+      return (
+        <section
+          id="inicio"
+          aria-label="Abertura institucional"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-forest pt-20 text-paper"
+        >
+          {/* Fotografia aérea / relevo sombreado com Ken Burns 22s + parallax */}
+          <div className="absolute inset-0 z-0">
+            <ScenicMedia
+              imageKey="hero"
+              kenBurns={true}
+              parallaxAmplitude={46}
+              onAssetStatus={onAssetStatus}
+            />
+            {/* Scrim em verde-floresta para contraste AA */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-forest via-forest/50 to-charcoal/35"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-forest/95 via-forest/45 to-transparent"
+            />
+          </div>
+
+          {/* Curvas de nível em cobre se desenhando sobre a foto */}
+          <ContourField
+            variant="copper"
+            density="medium"
+            seed={19}
+            drawOnView={true}
+            parallax={true}
+            className="z-10"
+          />
+
+          <RegistrationMarks tone="copper" animated={true} />
+
+          <CoordRuler
+            orientation="vertical"
+            theme="dark"
+            className="absolute inset-y-20 left-0 z-20 w-10"
+          />
+
+          <div className="relative z-20 mx-auto flex w-full max-w-7xl flex-wrap items-start justify-between gap-4 px-5 pt-6 sm:px-8 lg:pl-16 lg:pr-12">
+            <div className="inline-flex items-center gap-2.5 border border-mineral/25 bg-charcoal/70 px-3 py-1.5 backdrop-blur-xs">
+              <span className="h-2 w-2 bg-signal" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-paper/95">
+                {COMPANY.name} · {COMPANY.segment}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-end gap-1 border border-mineral/25 bg-charcoal/75 px-3.5 py-2 text-right font-mono text-[11px] tracking-[0.16em] text-paper/95">
+              <span>ESC 1:2.000 · SIRGAS 2000</span>
+              <span className="text-[10px] text-mineral">Imagem ilustrativa</span>
+            </div>
+          </div>
+
+          <div className="relative z-20 mx-auto w-full max-w-7xl px-5 pb-8 pt-16 sm:px-8 lg:pb-12 lg:pl-16 lg:pr-12">
+            <div className="max-w-4xl">
+              <p className="mb-4 font-mono text-xs uppercase tracking-[0.22em] text-copper">
+                00 / CARTOGRAFIA E LEVANTAMENTO TERRITORIAL
+              </p>
+
+              <MaskedHeading
+                as="h1"
+                immediate={true}
+                lines={["Conhecer o território", "antes de construir."]}
+                className="font-display text-[clamp(2.7rem,7vw,6.6rem)] font-light leading-[1.02] tracking-[-0.025em] text-paper"
+              />
+
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-paper/90 sm:text-lg">
+                {subtitle}
+              </p>
+
+              <div className="mt-9 flex flex-wrap items-center gap-4">
+                <MagneticButton
+                  href={createWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="primary"
+                >
+                  <span>Falar pelo WhatsApp</span>
+                  <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">
+                    →
+                  </span>
+                </MagneticButton>
+
+                <MagneticButton href="#atuacao" variant="secondary">
+                  <span>Conheça a atuação</span>
+                </MagneticButton>
+              </div>
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/65">
+                WhatsApp de demonstração temporário · não é canal oficial
+              </p>
+            </div>
+
+            <div className="mt-10 flex items-center justify-between border-t border-mineral/20 pt-4">
+              <a
+                href="#sobre"
+                className="inline-flex min-h-[44px] items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.2em] text-mineral transition-colors hover:text-paper"
+              >
+                <span className="text-copper" aria-hidden="true">↓</span>
+                <span>Rolar para leitura da carta</span>
+              </a>
+
+              <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-mineral sm:inline">
+                EMPRESA EXECUTANTE DE AEROLEVANTAMENTO
+              </span>
+            </div>
+          </div>
+
+          <CoordRuler orientation="horizontal" theme="dark" className="relative z-20" />
+        </section>
+      );
+    }
+
+    function AboutSection({ devMode, onAssetStatus }) {
+      const hasConfirmedAbout = Boolean(COMPANY.about.trim());
+
+      return (
+        <section
+          id="sobre"
+          aria-labelledby="titulo-sobre"
+          className="relative overflow-hidden bg-sand py-20 text-charcoal sm:py-28 lg:py-36"
+        >
+          <ContourField variant="light" density="low" seed={32} parallax={true} />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+            <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-10">
+              {/* Prancha vertical sangrando à esquerda com marcas de registro e parallax */}
+              <div className="lg:col-span-5 lg:-ml-12">
+                <Reveal>
+                  <figure className="group relative overflow-hidden bg-forest">
+                    <div className="relative aspect-[4/5] w-full overflow-hidden">
+                      <RegistrationMarks tone="light" label="PRANCHA 01-A" animated={true} />
+                      <ScenicMedia
+                        imageKey="sobre"
+                        parallaxAmplitude={40}
+                        onAssetStatus={onAssetStatus}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-forest/75 via-transparent to-charcoal/20"
+                      />
+                    </div>
+                    <figcaption className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-mineral/20 bg-charcoal px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-mineral">
+                      <span>Foto de referência · {IMAGES.sobre.credit}</span>
+                      <span>PRANCHA 01-A</span>
+                    </figcaption>
+                  </figure>
+                </Reveal>
+              </div>
+
+              {/* Coluna Direita: Texto enxuto de alta síntese */}
+              <div className="lg:col-span-6 lg:col-start-7 lg:pt-16">
+                <Reveal delay={90}>
+                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-forest">
+                    01 / SOBRE
+                  </p>
+
+                  <MaskedHeading
+                    id="titulo-sobre"
+                    as="h2"
+                    lines={["Do terreno ao dado.", "O relevo, medido com rigor."]}
+                    className="mt-4 font-display text-[clamp(2.2rem,4.4vw,3.9rem)] font-light leading-[1.06] tracking-[-0.02em] text-forest"
+                  />
+
+                  <div className="mt-7 space-y-4 text-base leading-relaxed text-charcoal/90 sm:text-lg">
+                    {hasConfirmedAbout ? (
+                      <p>{COMPANY.about}</p>
+                    ) : (
+                      <>
+                        <p>
+                          A <strong>{COMPANY.name}</strong> atua com <strong>topografia</strong> e
+                          possui registro como <strong>empresa executante de aerolevantamento</strong>.
+                        </p>
+                        <p>
+                          Levantamentos terrestres e coberturas aéreas estruturam a base geométrica
+                          do terreno antes de estudos e obras.
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {devMode && !hasConfirmedAbout && (
+                    <EmptyStateField
+                      fieldLabel="APRESENTAÇÃO INSTITUCIONAL DETALHADA"
+                      theme="light"
+                      devMode={devMode}
+                      className="mt-5"
+                    />
+                  )}
+
+                  <blockquote className="mt-10 border-l-2 border-copper pl-6">
+                    <p className="font-display text-xl italic font-light leading-snug text-forest sm:text-2xl">
+                      “Toda decisão consistente sobre o solo começa pela medida fiel de sua geometria.”
+                    </p>
+                    <footer className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-charcoal/65">
+                      PRINCÍPIO CARTOGRÁFICO
+                    </footer>
+                  </blockquote>
+                </Reveal>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    function TechnicalDiagram({ type }) {
+      if (type === "topography") {
+        return (
+          <svg
+            viewBox="0 0 360 112"
+            className="h-auto w-full border border-forest/20 bg-sand/75 p-3"
+            role="img"
+            aria-label="Diagrama esquemático de poligonal topográfica com pontos de controle e leitura altimétrica"
+          >
+            <line x1="24" y1="88" x2="336" y2="88" stroke="rgba(15,42,34,0.2)" strokeWidth="1" />
+            {/* Poligonal entre vértices V1, V2 e V3 */}
+            <polyline
+              points="44,78 164,34 306,58"
+              fill="none"
+              stroke="#B87333"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="44"
+              y1="78"
+              x2="306"
+              y2="58"
+              stroke="rgba(15,42,34,0.35)"
+              strokeDasharray="3 3"
+              strokeWidth="1"
+            />
+            {/* Pontos de controle */}
+            <rect x="40" y="74" width="8" height="8" fill="#0F2A22" />
+            <polygon points="164,27 170,38 158,38" fill="#B87333" />
+            <circle cx="306" cy="58" r="4.5" fill="#0F2A22" stroke="#5BD6A0" strokeWidth="1.5" />
+
+            <text x="32" y="99" fill="#0F2A22" fontSize="8" fontFamily="'IBM Plex Mono', monospace">
+              PC-01
+            </text>
+            <text x="148" y="21" fill="#B87333" fontSize="8" fontFamily="'IBM Plex Mono', monospace">
+              EST-02 (ΔZ)
+            </text>
+            <text x="288" y="75" fill="#0F2A22" fontSize="8" fontFamily="'IBM Plex Mono', monospace">
+              PC-03
+            </text>
+          </svg>
+        );
+      }
+
+      return (
+        <svg
+          viewBox="0 0 360 112"
+          className="h-auto w-full border border-mineral/25 bg-charcoal/60 p-3"
+          role="img"
+          aria-label="Diagrama esquemático de faixa de voo fotogramétrico e sobreposição estereoscópica"
+        >
+          <line
+            x1="28"
+            y1="20"
+            x2="332"
+            y2="20"
+            stroke="#B87333"
+            strokeDasharray="4 3"
+            strokeWidth="1.2"
+          />
+          <circle cx="115" cy="20" r="3.5" fill="#E9E2D3" />
+          <circle cx="245" cy="20" r="3.5" fill="#B87333" />
+
+          <polygon
+            points="115,20 52,88 178,88"
+            fill="rgba(233,226,211,0.06)"
+            stroke="rgba(233,226,211,0.45)"
+            strokeWidth="1"
+          />
+          <polygon
+            points="245,20 142,88 318,88"
+            fill="rgba(184,115,51,0.16)"
+            stroke="#B87333"
+            strokeWidth="1"
+          />
+
+          <rect x="142" y="82" width="36" height="6" fill="#5BD6A0" fillOpacity="0.65" />
+          <text x="114" y="102" fill="#E9E2D3" fontSize="8.5" fontFamily="'IBM Plex Mono', monospace">
+            SOBREPOSIÇÃO ESTEREOSCÓPICA
+          </text>
+        </svg>
+      );
+    }
+
+    function ServicesSection({ devMode, onAssetStatus }) {
+      const [revealedIndex, setRevealedIndex] = useState(null);
+      const hasConfirmedServices = COMPANY.services.length > 0;
+
+      const defaultPractices = [
+        {
+          code: "02.1",
+          title: "Topografia",
+          tag: "MEDIÇÃO TERRESTRE",
+          description:
+            "Determinação analítica de coordenadas, distâncias e desníveis para plantas planialtimétricas e implantação de obras.",
+          labels: ["PLANIALTIMETRIA", "POLIGONAL DE APOIO", "REDE DE CONTROLE"],
+          educationalNote: "Área de atuação confirmada da TOPOLON.",
+          diagramType: "topography",
+          imageKey: "atuacaoTopografia"
+        },
+        {
+          code: "02.2",
+          title: "Aerolevantamento",
+          tag: "AQUISIÇÃO AÉREA",
+          description:
+            "Cobertura aérea georreferenciada para geração de ortofotos e modelos digitais de superfície.",
+          labels: ["FOTOGRAMETRIA", "ORTOFOTO", "MODELO DIGITAL"],
+          educationalNote: "A TOPOLON possui registro como empresa executante de aerolevantamento.",
+          diagramType: "aerial",
+          imageKey: "atuacaoAerolevantamento"
+        }
+      ];
+
+      const blocks = hasConfirmedServices
+        ? COMPANY.services.map((srv, idx) => ({
+            code: `02.${idx + 1}`,
+            title: srv.title,
+            tag: "ESCOPO CONFIRMADO",
+            description: srv.description,
+            labels: ["TOPOGRAFIA", "CARTOGRAFIA", "GEORREFERENCIAMENTO"],
+            educationalNote: "Serviço confirmado no cadastro da TOPOLON.",
+            diagramType: idx % 2 === 0 ? "topography" : "aerial",
+            imageKey: idx % 2 === 0 ? "atuacaoTopografia" : "atuacaoAerolevantamento"
+          }))
+        : defaultPractices;
+
+      return (
+        <section id="atuacao" aria-labelledby="titulo-atuacao">
+          {blocks.map((block, index) => {
+            const isDark = index % 2 === 1;
+            const imageLeft = index % 2 === 0;
+            const isOverlayActive = revealedIndex === index;
+
+            return (
+              <div
+                key={block.code}
+                className={`relative overflow-hidden py-20 sm:py-28 lg:py-32 ${
+                  isDark ? "bg-forest text-paper" : "bg-paper text-charcoal"
+                }`}
+              >
+                <ContourField
+                  variant={isDark ? "dark" : "light"}
+                  density="low"
+                  seed={45 + index * 13}
+                />
+
+                <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+                  {index === 0 && (
+                    <div className="mb-14 border-b border-forest/20 pb-6">
+                      <p className="font-mono text-xs uppercase tracking-[0.22em] text-forest">
+                        02 / ÁREAS DE ATUAÇÃO
+                      </p>
+                      <MaskedHeading
+                        id="titulo-atuacao"
+                        as="h2"
+                        lines={["Campos técnicos de atuação."]}
+                        className="mt-3 font-display text-[clamp(2.1rem,4.2vw,3.65rem)] font-light leading-[1.06] tracking-[-0.02em] text-forest"
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+                    {/* Foto ocupando ~58% (7/12 colunas), sangrando para a borda externa */}
+                    <div
+                      className={`lg:col-span-7 ${
+                        imageLeft ? "lg:order-1 lg:-ml-12" : "lg:order-2 lg:-mr-12"
+                      }`}
+                    >
+                      <Reveal>
+                        <div
+                          onMouseEnter={() => setRevealedIndex(index)}
+                          onMouseLeave={() => setRevealedIndex(null)}
+                          onClick={() => setRevealedIndex(isOverlayActive ? null : index)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setRevealedIndex(isOverlayActive ? null : index);
+                            }
+                          }}
+                          aria-expanded={isOverlayActive}
+                          aria-label={`Inspecionar sobreposição de curvas de ${block.title}`}
+                          className="group relative cursor-pointer"
+                        >
+                          <figure className="relative overflow-hidden bg-forest">
+                            <div className="relative aspect-[16/10] w-full overflow-hidden">
+                              <RegistrationMarks
+                                tone="light"
+                                label={`PRANCHA ${block.code}`}
+                                animated={true}
+                              />
+                              <ScenicMedia
+                                imageKey={block.imageKey}
+                                kenBurns={index === 1}
+                                parallaxAmplitude={42}
+                                onAssetStatus={onAssetStatus}
+                              />
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-charcoal/75 via-transparent to-charcoal/20"
+                              />
+                            </div>
+                            <figcaption className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-mineral/20 bg-charcoal px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-mineral">
+                              <span>Foto de referência · {IMAGES[block.imageKey].credit}</span>
+                              <span>PRANCHA {block.code}</span>
+                            </figcaption>
+                          </figure>
+
+                          {/* Camada de curvas de nível e legenda revelada no hover/clique */}
+                          <div
+                            className={`pointer-events-none absolute inset-0 bottom-8 z-30 flex flex-col justify-between bg-charcoal/82 p-6 transition-opacity duration-300 ${
+                              isOverlayActive ? "opacity-100" : "opacity-0"
+                            }`}
+                          >
+                            <ContourField variant="copper" density="high" seed={77 + index} />
+                            <div className="relative z-10 flex items-center justify-between border-b border-copper/40 pb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
+                              <span>CURVAS DE NÍVEL SOBREPOSTAS</span>
+                              <span>{block.code}</span>
+                            </div>
+                            <p className="relative z-10 max-w-md font-mono text-xs leading-relaxed text-paper">
+                              {block.educationalNote}
+                            </p>
+                          </div>
+                        </div>
+                      </Reveal>
+                    </div>
+
+                    {/* Coluna de texto: título + 1 frase + 3 rótulos mono + diagrama */}
+                    <div className={`lg:col-span-5 ${imageLeft ? "lg:order-2" : "lg:order-1"}`}>
+                      <Reveal delay={80}>
+                        <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.2em]">
+                          <span className="text-copper">{block.code}</span>
+                          <span className="text-mineral">/</span>
+                          <span className={isDark ? "text-mineral" : "text-forest/75"}>
+                            {block.tag}
+                          </span>
+                        </div>
+
+                        <h3
+                          className={`mt-3 font-display text-3xl font-light tracking-[-0.02em] sm:text-5xl ${
+                            isDark ? "text-paper" : "text-forest"
+                          }`}
+                        >
+                          {block.title}
+                        </h3>
+
+                        <p
+                          className={`mt-4 text-base leading-relaxed sm:text-lg ${
+                            isDark ? "text-paper/85" : "text-charcoal/90"
+                          }`}
+                        >
+                          {block.description}
+                        </p>
+
+                        {/* 3 rótulos técnicos em mono */}
+                        <div className="mt-5 flex flex-wrap gap-2">
+                          {block.labels.map((lbl) => (
+                            <span
+                              key={lbl}
+                              className={`border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] ${
+                                isDark
+                                  ? "border-mineral/30 bg-graphite/60 text-paper/90"
+                                  : "border-forest/25 bg-sand/80 text-forest"
+                              }`}
+                            >
+                              {lbl}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="mt-6">
+                          <TechnicalDiagram type={block.diagramType} />
+                        </div>
+
+                        <p
+                          className={`mt-3 font-mono text-[10px] uppercase tracking-[0.16em] ${
+                            isDark ? "text-mineral" : "text-forest/70"
+                          }`}
+                        >
+                          Passe o cursor ou toque na prancha para sobrepor curvas
+                        </p>
+                      </Reveal>
+                    </div>
+                  </div>
+
+                  {index === blocks.length - 1 && devMode && !hasConfirmedServices && (
+                    <div className="mt-12">
+                      <EmptyStateField
+                        fieldLabel="SERVIÇOS ESPECÍFICOS E ENTREGÁVEIS"
+                        theme={isDark ? "dark" : "light"}
+                        devMode={devMode}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      );
+    }
+
+    function TechnologySection({ onAssetStatus }) {
+      const products = [
+        {
+          code: "REP-01",
+          title: "Curvas de nível",
+          description: "Linhas de igual altitude que traduzem declividades e feições do relevo."
+        },
+        {
+          code: "REP-02",
+          title: "Modelo Digital de Terreno",
+          description: "Superfície tridimensional do solo nu para análises altimétricas."
+        },
+        {
+          code: "REP-03",
+          title: "Ortofoto georreferenciada",
+          description: "Mosaico aéreo corrigido geometricamente com escala cartográfica uniforme."
+        },
+        {
+          code: "REP-04",
+          title: "Nuvem de pontos",
+          description: "Malha densa de coordenadas (X, Y, Z) reconstituindo a geometria real."
+        }
+      ];
+
+      const workflowSteps = [
+        { step: "01", title: "Planejamento", detail: "Datum, malha de apoio e parâmetros de cobertura." },
+        { step: "02", title: "Coleta em campo", detail: "Rastreio de controle e aquisição terrestre ou aérea." },
+        { step: "03", title: "Processamento", detail: "Ajustamento geodésico e modelos digitais." },
+        { step: "04", title: "Entrega cartográfica", detail: "Plantas, relatórios e arquivos georreferenciados." }
+      ];
+
+      const instrumentPanels = [
+        {
+          imageKey: "equipGnss",
+          code: "REF-01",
+          title: "Posicionamento GNSS",
+          note: "Amarração geodésica por satélite",
+          spanClass: "lg:col-span-5"
+        },
+        {
+          imageKey: "equipEstacao",
+          code: "REF-02",
+          title: "Estação Total",
+          note: "Leitura óptica angular e linear",
+          spanClass: "lg:col-span-4"
+        },
+        {
+          imageKey: "equipDrone",
+          code: "REF-03",
+          title: "Plataforma Aérea",
+          note: "Cobertura fotogramétrica",
+          spanClass: "lg:col-span-3"
+        }
+      ];
+
+      return (
+        <section
+          id="tecnologia"
+          aria-labelledby="titulo-tecnologia"
+          className="relative overflow-hidden bg-charcoal py-20 text-paper sm:py-28 lg:py-36"
+        >
+          {/* Fundo fotográfico em parallax com overlay charcoal ~80% */}
+          <div className="absolute inset-0 z-0">
+            <ScenicMedia
+              imageKey="tecnologiaFundo"
+              parallaxAmplitude={46}
+              onAssetStatus={onAssetStatus}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-charcoal/80"
+            />
+          </div>
+
+          <ContourField variant="dark" density="medium" seed={63} className="z-[1]" />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+            <Reveal>
+              <div className="flex flex-wrap items-end justify-between gap-6 border-b border-mineral/20 pb-8">
+                <div className="max-w-3xl">
+                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-copper">
+                    03 / TECNOLOGIA E PRECISÃO
+                  </p>
+                  <MaskedHeading
+                    id="titulo-tecnologia"
+                    as="h2"
+                    lines={["Como o território é mapeado."]}
+                    className="mt-3 font-display text-[clamp(2.2rem,4.5vw,4rem)] font-light leading-[1.06] tracking-[-0.02em] text-paper"
+                  />
+                  <p className="mt-4 text-base leading-relaxed text-paper/85 sm:text-lg">
+                    Síntese educativa dos produtos cartográficos e etapas técnicas do setor, sem
+                    representar inventário próprio de equipamentos.
+                  </p>
+                </div>
+
+                <div className="border border-mineral/30 bg-graphite/80 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                  CONTEÚDO EDUCATIVO DO SETOR
+                </div>
+              </div>
+            </Reveal>
+
+            {/* Terreno 3D + Perfil Longitudinal */}
+            <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <TerrainMesh />
+              </div>
+
+              <div className="flex flex-col justify-between gap-6 lg:col-span-5">
+                <ElevationProfile />
+
+                <div className="border-l-2 border-copper bg-graphite/70 p-5 backdrop-blur-xs">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
+                    REFERÊNCIA GEODÉSICA
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-paper/85">
+                    A integração entre coordenadas planimétricas (E, N) e altimétricas (H) vincula
+                    projetos ao relevo real sem distorções de escala.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Representações cartográficas */}
+            <div className="mt-16 border-t border-mineral/25 pt-12">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-mineral">
+                PRODUTOS CARTOGRÁFICOS DE REFERÊNCIA
+              </p>
+
+              <div className="mt-6 grid grid-cols-1 divide-y divide-mineral/20 border-y border-mineral/20 bg-charcoal/60 md:grid-cols-2 md:divide-y-0">
+                {products.map((item, idx) => (
+                  <div
+                    key={item.code}
+                    className={`p-6 ${
+                      idx % 2 === 0 ? "md:border-r md:border-mineral/20" : ""
+                    } ${idx >= 2 ? "md:border-t md:border-mineral/20" : ""}`}
+                  >
+                    <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.18em]">
+                      <span className="text-copper">{item.code}</span>
+                      <span className="text-mineral">CARTOGRAFIA</span>
+                    </div>
+                    <h3 className="mt-2 font-display text-2xl font-light text-paper">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-paper/80 sm:text-base">
+                      {item.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Fluxo geral de levantamento */}
+            <div className="mt-16">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-mineral">
+                FLUXO GERAL DE UM LEVANTAMENTO
+              </p>
+
+              <ol className="mt-6 grid grid-cols-1 border border-mineral/25 bg-charcoal/70 sm:grid-cols-2 lg:grid-cols-4">
+                {workflowSteps.map((wf, idx) => (
+                  <li
+                    key={wf.step}
+                    className={`p-6 ${
+                      idx !== 0 ? "border-t border-mineral/25 sm:border-t-0" : ""
+                    } ${idx % 2 === 1 ? "sm:border-l sm:border-mineral/25" : ""} ${
+                      idx >= 2 ? "sm:border-t sm:border-mineral/25 lg:border-t-0" : ""
+                    } ${idx > 0 ? "lg:border-l lg:border-mineral/25" : ""}`}
+                  >
+                    <span className="font-mono text-xs tracking-[0.2em] text-signal">
+                      ETAPA {wf.step}
+                    </span>
+                    <h3 className="mt-2.5 font-display text-xl font-light text-paper">{wf.title}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-paper/75">{wf.detail}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {/* Faixa horizontal editorial assimétrica (5/12, 4/12, 3/12) sangrando */}
+            <div className="mt-16 border-t border-mineral/20 pt-12">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-xs uppercase tracking-[0.2em] text-mineral">
+                  INSTRUMENTAÇÃO DE REFERÊNCIA NO CAMPO
+                </p>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-copper">
+                  IMAGENS ILUSTRATIVAS · NÃO REPRESENTAM INVENTÁRIO DA EMPRESA
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 lg:-mx-12 lg:grid-cols-12">
+                {instrumentPanels.map((panel, idx) => (
+                  <Reveal key={panel.code} delay={idx * 90} className={panel.spanClass}>
+                    <figure className="group relative h-[320px] overflow-hidden border border-mineral/25 bg-forest sm:h-[360px]">
+                      <RegistrationMarks tone="light" label={panel.code} animated={true} />
+                      <ScenicMedia
+                        imageKey={panel.imageKey}
+                        parallaxAmplitude={30}
+                        onAssetStatus={onAssetStatus}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/25 to-transparent"
+                      />
+                      <figcaption className="absolute inset-x-0 bottom-0 z-20 p-4">
+                        <span className="inline-block border border-mineral/30 bg-charcoal/80 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-mineral">
+                          Foto de referência · {IMAGES[panel.imageKey].credit}
+                        </span>
+                        <h3 className="mt-2 font-display text-xl font-light text-paper">
+                          {panel.title}
+                        </h3>
+                        <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-copper">
+                          {panel.note}
+                        </p>
+                      </figcaption>
+                    </figure>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    function CredentialsSection({ devMode }) {
+      const { credentials } = COMPANY;
+      const isVerified = credentials.verified;
+
+      const rows = [
+        { label: "NOME INSTITUCIONAL", value: COMPANY.name, confirmed: true },
+        {
+          label: "SEGMENTO E HABILITAÇÃO",
+          value: "Topografia · Registro como empresa executante de aerolevantamento",
+          confirmed: true
+        },
+        {
+          label: "RAZÃO SOCIAL",
+          value: credentials.legalName.trim(),
+          confirmed: isVerified && Boolean(credentials.legalName.trim())
+        },
+        {
+          label: "CNPJ",
+          value: credentials.cnpj.trim(),
+          confirmed: isVerified && Boolean(credentials.cnpj.trim())
+        },
+        {
+          label: "REGISTRO PROFISSIONAL",
+          value: credentials.professionalRegistry.trim(),
+          confirmed: isVerified && Boolean(credentials.professionalRegistry.trim())
+        },
+        {
+          label: "RESPONSÁVEL TÉCNICO",
+          value: credentials.technicalLead.trim(),
+          confirmed: isVerified && Boolean(credentials.technicalLead.trim())
+        },
+        {
+          label: "AUTORIZAÇÕES",
+          value: credentials.authorizations.filter(Boolean).join(" · "),
+          confirmed: isVerified && credentials.authorizations.filter(Boolean).length > 0
+        }
+      ];
+
+      const visibleRows = rows.filter((row) => row.confirmed || devMode);
+
+      return (
+        <section
+          id="credenciais"
+          aria-labelledby="titulo-credenciais"
+          className="cartographic-paper relative overflow-hidden bg-sand py-20 text-charcoal sm:py-28 lg:py-32"
+        >
+          <ContourField variant="light" density="low" seed={51} />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+            <Reveal>
+              <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-forest">
+                    04 / CREDENCIAIS
+                  </p>
+
+                  <MaskedHeading
+                    id="titulo-credenciais"
+                    as="h2"
+                    lines={["Ficha técnica", "e habilitação."]}
+                    className="mt-4 font-display text-[clamp(2.1rem,4.2vw,3.65rem)] font-light leading-[1.06] tracking-[-0.02em] text-forest"
+                  />
+
+                  <p className="mt-4 text-base leading-relaxed text-charcoal/85">
+                    Identificação formal da empresa. Dados cadastrais complementares são publicados
+                    após validação documental.
+                  </p>
+
+                  <div className="mt-8 inline-flex items-center gap-4 border border-forest/35 bg-paper/90 px-5 py-4">
+                    <svg viewBox="0 0 48 48" className="h-12 w-12 shrink-0" fill="none" aria-hidden="true">
+                      <rect x="1" y="1" width="46" height="46" stroke="#0F2A22" strokeWidth="1.2" />
+                      <rect x="5" y="5" width="38" height="38" stroke="#B87333" strokeDasharray="2 2" strokeWidth="1" />
+                      <path d="M11 31C16 28 19 20 24 19C29 18 32 14 37 13" stroke="#0F2A22" strokeWidth="1.5" />
+                      <circle cx="24" cy="19" r="2.2" fill="#B87333" />
+                    </svg>
+
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-copper">
+                        ATIVIDADE CONFIRMADA
+                      </p>
+                      <p className="mt-0.5 font-mono text-xs uppercase tracking-[0.14em] text-forest">
+                        EXECUTANTE DE AEROLEVANTAMENTO
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7">
+                  <div className="border border-forest/25 bg-paper/95">
+                    <div className="flex items-center justify-between border-b border-forest/20 bg-forest px-5 py-3 text-paper">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.18em]">
+                        REGISTRO DOCUMENTAL · {COMPANY.name}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-signal">
+                        {isVerified ? "DADOS VERIFICADOS" : "BASE CONFIRMADA"}
+                      </span>
+                    </div>
+
+                    <dl className="divide-y divide-forest/15">
+                      {visibleRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-12 sm:items-center sm:gap-4"
+                        >
+                          <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-forest/75 sm:col-span-5">
+                            {row.label}
+                          </dt>
+                          <dd className="sm:col-span-7">
+                            {row.confirmed ? (
+                              <span className="text-sm font-medium text-charcoal sm:text-base">
+                                {row.value}
+                              </span>
+                            ) : (
+                              <EmptyStateField theme="light" compact={true} devMode={devMode} />
+                            )}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      );
+    }
+
+    function PortfolioSection({ devMode, onAssetStatus }) {
+      const items = COMPANY.portfolio;
+      const [selectedIndex, setSelectedIndex] = useState(null);
+      const modalRef = useRef(null);
+      const closeBtnRef = useRef(null);
+      const lastTriggerRef = useRef(null);
+
+      useEffect(() => {
+        if (selectedIndex === null) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        closeBtnRef.current?.focus();
+
+        const handleKeyDown = (e) => {
+          if (e.key === "Escape") {
+            setSelectedIndex(null);
+            return;
+          }
+          if (e.key === "ArrowRight" && items.length > 1) {
+            setSelectedIndex((prev) => (prev + 1) % items.length);
+          }
+          if (e.key === "ArrowLeft" && items.length > 1) {
+            setSelectedIndex((prev) => (prev - 1 + items.length) % items.length);
+          }
+          if (e.key === "Tab" && modalRef.current) {
+            const focusables = modalRef.current.querySelectorAll(
+              'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            );
+            if (!focusables.length) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+          document.body.style.overflow = prevOverflow;
+          window.removeEventListener("keydown", handleKeyDown);
+          lastTriggerRef.current?.focus();
+        };
+      }, [selectedIndex, items.length]);
+
+      const activeItem = selectedIndex !== null ? items[selectedIndex] : null;
+
+      return (
+        <section id="portfolio" aria-labelledby="titulo-portfolio" className="bg-paper text-charcoal">
+          {/* Faixa panorâmica em tela cheia com parallax e título sobreposto */}
+          <div className="relative flex min-h-[46svh] items-end overflow-hidden bg-charcoal text-paper sm:min-h-[54svh]">
+            <div className="absolute inset-0 z-0">
+              <ScenicMedia
+                imageKey="portfolioFaixa"
+                kenBurnsReverse={true}
+                parallaxAmplitude={44}
+                onAssetStatus={onAssetStatus}
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-charcoal via-charcoal/65 to-forest/45"
+              />
+            </div>
+
+            <ContourField variant="copper" density="low" seed={72} className="z-10" />
+            <RegistrationMarks tone="light" label="FOLHA 05 · ACERVO" animated={true} />
+
+            <div className="relative z-20 mx-auto w-full max-w-7xl px-5 pb-12 pt-20 sm:px-8 lg:px-12">
+              <div className="flex flex-wrap items-end justify-between gap-6">
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-copper">
+                    05 / PORTFÓLIO
+                  </p>
+                  <MaskedHeading
+                    id="titulo-portfolio"
+                    as="h2"
+                    lines={["Acervo de levantamentos", "e projetos."]}
+                    className="mt-3 font-display text-[clamp(2.2rem,4.6vw,4.1rem)] font-light leading-[1.05] tracking-[-0.02em] text-paper"
+                  />
+                </div>
+
+                <div className="text-right font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                  <p>{items.length > 0 ? `${items.length} REGISTRO(S)` : "ACERVO EM PREPARAÇÃO"}</p>
+                  <p className="mt-1">Foto externa · não é projeto TOPOLON</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Painel de estado vazio ou galeria real */}
+          <div className="relative overflow-hidden py-16 sm:py-24">
+            <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+              {items.length === 0 ? (
+                <Reveal>
+                  <div className="relative overflow-hidden border border-forest/25 bg-sand/75 p-8 sm:p-14 lg:p-16 cartographic-grid-light">
+                    <RegistrationMarks tone="dark" label="FOLHA RESERVADA" animated={true} />
+                    <ContourField variant="copper" density="medium" seed={88} drawOnView={true} />
+
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none relative z-10 mx-auto mb-8 grid max-w-4xl grid-cols-1 gap-4 opacity-50 sm:grid-cols-12"
+                    >
+                      <div className="h-24 border border-dashed border-forest/40 sm:col-span-7" />
+                      <div className="h-24 border border-dashed border-forest/40 sm:col-span-5" />
+                      <div className="h-16 border border-dashed border-forest/40 sm:col-span-4" />
+                      <div className="h-16 border border-dashed border-forest/40 sm:col-span-8" />
+                    </div>
+
+                    <div className="relative z-10 mx-auto max-w-xl text-center">
+                      <span className="inline-block border border-copper/60 bg-paper px-3 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-copper">
+                        PORTFÓLIO EM PREPARAÇÃO
+                      </span>
+
+                      <p className="mt-5 font-display text-2xl font-light text-forest sm:text-3xl">
+                        O acervo será atualizado com trabalhos aprovados para publicação.
+                      </p>
+                      <p className="mt-3 text-sm leading-relaxed text-charcoal/75">
+                        A fotografia de abertura é uma referência editorial; não representa projeto executado pela TOPOLON.
+                      </p>
+
+                      {devMode && (
+                        <div className="mt-6 text-left">
+                          <EmptyStateField
+                            fieldLabel="ESTUDOS DE CASO E PRANCHAS TÉCNICAS"
+                            theme="light"
+                            devMode={devMode}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </Reveal>
+              ) : (
+                <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+                  {items.map((item, idx) => {
+                    const spanClass =
+                      idx % 3 === 0
+                        ? "md:col-span-7"
+                        : idx % 3 === 1
+                          ? "md:col-span-5"
+                          : "md:col-span-6";
+
+                    return (
+                      <article
+                        key={`${item.title}-${idx}`}
+                        className={`border border-forest/20 bg-sand/50 ${spanClass}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            lastTriggerRef.current = e.currentTarget;
+                            setSelectedIndex(idx);
+                          }}
+                          className="group relative block w-full text-left"
+                          aria-label={`Ampliar projeto ${item.title}`}
+                        >
+                          <div className="relative aspect-[16/10] w-full overflow-hidden bg-forest">
+                            <RegistrationMarks tone="light" label={`PRJ-0${idx + 1}`} animated={true} />
+                            <img
+                              src={item.image}
+                              alt={item.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                            />
+                          </div>
+                        </button>
+
+                        <div className="p-5">
+                          <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
+                            <span>REGISTRO 0{idx + 1}</span>
+                            {item.credit && <span>{item.credit}</span>}
+                          </div>
+                          <h3 className="mt-2 font-display text-2xl font-light text-forest">
+                            {item.title}
+                          </h3>
+                          <p className="mt-2 text-sm leading-relaxed text-charcoal/85">
+                            {item.description}
+                          </p>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {activeItem && selectedIndex !== null && (
+            <div
+              ref={modalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={activeItem.title}
+              className="fixed inset-0 z-[70] flex items-center justify-center bg-charcoal/95 p-4 text-paper sm:p-8"
+            >
+              <div className="relative w-full max-w-5xl border border-mineral/30 bg-forest">
+                <div className="flex items-center justify-between border-b border-mineral/20 px-4 py-3">
+                  <span className="font-mono text-xs uppercase tracking-[0.18em] text-copper">
+                    PRANCHA 0{selectedIndex + 1} / 0{items.length}
+                  </span>
+                  <button
+                    ref={closeBtnRef}
+                    type="button"
+                    onClick={() => setSelectedIndex(null)}
+                    aria-label="Fechar visualização"
+                    className="inline-flex h-11 w-11 items-center justify-center border border-mineral/30 text-paper hover:border-copper"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="relative aspect-[16/9] w-full bg-charcoal">
+                  <img
+                    src={activeItem.image}
+                    alt={activeItem.title}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-mineral/20 p-5">
+                  <div>
+                    <h3 className="font-display text-2xl font-light text-paper">{activeItem.title}</h3>
+                    <p className="mt-1 text-sm text-paper/80">{activeItem.description}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    function ContactSection({ devMode, onOpenPrivacy, onAssetStatus }) {
+      const [form, setForm] = useState({
+        nome: "",
+        email: "",
+        telefone: "",
+        tipoDemanda: "Topografia",
+        mensagem: "",
+        consentimentoLgpd: false
+      });
+      const [errors, setErrors] = useState({});
+      const [dispatchNotice, setDispatchNotice] = useState("");
+
+      const whatsappDigits = siteConfig.whatsappNumber.replace(/\D/g, "");
+      const emailAddress = COMPANY.contact.email.trim();
+      const phoneDisplay = COMPANY.contact.phone.trim();
+      const addressDisplay = COMPANY.contact.address.trim();
+      const instagramUrl = COMPANY.contact.instagram.trim();
+
+      const hasWhatsApp = Boolean(whatsappDigits);
+      const hasEmail = Boolean(emailAddress);
+      const hasPhone = Boolean(phoneDisplay);
+      const hasAddress = Boolean(addressDisplay);
+      const hasAnyChannel = hasWhatsApp || hasEmail;
+      const hasAnyPublicContact = hasWhatsApp || hasEmail || hasPhone || hasAddress;
+
+      const validate = () => {
+        const nextErrors = {};
+        if (form.nome.trim().length < 2) {
+          nextErrors.nome = "Informe seu nome completo (mínimo 2 caracteres).";
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+          nextErrors.email = "Informe um endereço de e-mail válido.";
+        }
+        if (form.mensagem.trim().length < 10) {
+          nextErrors.mensagem = "Descreva brevemente a demanda técnica (mínimo 10 caracteres).";
+        }
+        if (!form.consentimentoLgpd) {
+          nextErrors.consentimentoLgpd =
+            "É necessário concordar com o encaminhamento dos dados para prosseguir.";
+        }
+        setErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
+      };
+
+      const buildMessage = () => {
+        return [
+          `Solicitação de contato — ${COMPANY.name}`,
+          `Nome: ${form.nome.trim()}`,
+          `E-mail: ${form.email.trim()}`,
+          form.telefone.trim() ? `Telefone: ${form.telefone.trim()}` : null,
+          `Tipo de demanda: ${form.tipoDemanda}`,
+          `Mensagem: ${form.mensagem.trim()}`
+        ]
+          .filter(Boolean)
+          .join("\n");
+      };
+
+      const handleWhatsApp = () => {
+        if (!hasWhatsApp) return;
+        const text = encodeURIComponent(buildMessage());
+        window.open(`https://wa.me/${whatsappDigits}?text=${text}`, "_blank", "noopener,noreferrer");
+        setDispatchNotice("Mensagem preparada no WhatsApp. Revise e confirme o envio no aplicativo.");
+      };
+
+      const handleMailto = () => {
+        if (!hasEmail) return;
+        const subject = encodeURIComponent(
+          `[${COMPANY.name}] Solicitação técnica — ${form.tipoDemanda}`
+        );
+        const body = encodeURIComponent(buildMessage());
+        window.location.href = `mailto:${emailAddress}?subject=${subject}&body=${body}`;
+        setDispatchNotice("Solicitação validada e encaminhada ao seu cliente de e-mail.");
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!validate()) return;
+        if (hasWhatsApp) {
+          handleWhatsApp();
+        } else if (hasEmail) {
+          handleMailto();
+        }
+      };
+
+      return (
+        <section
+          id="contato"
+          aria-labelledby="titulo-contato"
+          className="relative overflow-hidden bg-forest py-20 text-paper sm:py-28 lg:py-36"
+        >
+          {/* Fundo fotográfico em parallax + overlay forest ~85% */}
+          <div className="absolute inset-0 z-0">
+            <ScenicMedia
+              imageKey="contatoFundo"
+              parallaxAmplitude={44}
+              onAssetStatus={onAssetStatus}
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-forest/85" />
+          </div>
+
+          <ContourField variant="copper" density="high" seed={97} className="z-[1]" />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14">
+              <div className="lg:col-span-5">
+                <p className="font-mono text-xs uppercase tracking-[0.22em] text-copper">
+                  06 / CONTATO
+                </p>
+
+                <MaskedHeading
+                  id="titulo-contato"
+                  as="h2"
+                  lines={["Inicie uma", "conversa técnica."]}
+                  className="mt-4 font-display text-[clamp(2.2rem,4.4vw,3.9rem)] font-light leading-[1.06] tracking-[-0.02em] text-paper"
+                />
+
+                <p className="mt-5 text-base leading-relaxed text-paper/85">
+                  Consultas sobre topografia e aerolevantamento podem ser encaminhadas pelo
+                  formulário ao lado.
+                </p>
+
+                <div className="mt-8 space-y-4 border-t border-mineral/25 pt-6">
+                  {hasAnyPublicContact ? (
+                    <>
+                      {hasWhatsApp && (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                            {siteConfig.whatsappIsTemporary ? "WHATSAPP DE TESTE · TEMPORÁRIO" : "WHATSAPP"}
+                          </p>
+                          <a
+                            href={createWhatsAppUrl()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-base text-paper underline-offset-4 hover:text-copper hover:underline"
+                          >
+                            Abrir conversa de demonstração ↗
+                          </a>
+                          {siteConfig.whatsappIsTemporary && (
+                            <p className="mt-1 max-w-sm text-xs leading-relaxed text-paper/65">
+                              Número temporário de demonstração; não representa o contato oficial da empresa.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {hasEmail && (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                            E-MAIL INSTITUCIONAL
+                          </p>
+                          <a
+                            href={`mailto:${emailAddress}`}
+                            className="text-base text-paper underline-offset-4 hover:text-copper hover:underline"
+                          >
+                            {emailAddress}
+                          </a>
+                        </div>
+                      )}
+
+                      {hasPhone && (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                            TELEFONE
+                          </p>
+                          <a
+                            href={`tel:${phoneDisplay.replace(/\D/g, "")}`}
+                            className="text-base text-paper hover:text-copper"
+                          >
+                            {phoneDisplay}
+                          </a>
+                        </div>
+                      )}
+
+                      {hasAddress && (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mineral">
+                            ENDEREÇO
+                          </p>
+                          <p className="text-sm text-paper/90">{addressDisplay}</p>
+                        </div>
+                      )}
+
+                      {instagramUrl && (
+                        <p className="pt-1 font-mono text-xs uppercase tracking-[0.16em]">
+                          <a
+                            href={instagramUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-mineral hover:text-copper"
+                          >
+                            Instagram oficial →
+                          </a>
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <div className="border border-mineral/30 bg-charcoal/70 p-5 backdrop-blur-xs">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
+                        ATENDIMENTO INSTITUCIONAL
+                      </p>
+                      <p className="mt-2 text-sm leading-relaxed text-paper/90">
+                        Canais oficiais em breve. Use o formulário ao lado.
+                      </p>
+                      {devMode && (
+                        <EmptyStateField
+                          fieldLabel="WHATSAPP / E-MAIL / TELEFONE / ENDEREÇO"
+                          theme="dark"
+                          compact={true}
+                          devMode={devMode}
+                          className="mt-3"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="border border-mineral/30 bg-charcoal/90 p-6 backdrop-blur-xs sm:p-10">
+                  <div className="mb-7 flex flex-wrap items-center justify-between gap-2 border-b border-mineral/20 pb-4">
+                    <span className="font-mono text-xs uppercase tracking-[0.18em] text-paper">
+                      FORMULÁRIO DE ENCAMINHAMENTO TÉCNICO
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-mineral">
+                      CAMPOS OBRIGATÓRIOS *
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                      {/* Campo Nome com rótulo flutuante e linha de foco cobre */}
+                      <div className="group relative">
+                        <input
+                          id="contato-nome"
+                          type="text"
+                          autoComplete="name"
+                          placeholder=" "
+                          value={form.nome}
+                          onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                          aria-invalid={Boolean(errors.nome)}
+                          aria-describedby={errors.nome ? "erro-nome" : undefined}
+                          className="peer min-h-[54px] w-full border-b border-mineral/40 bg-graphite/55 px-3.5 pt-5 pb-1.5 text-sm text-paper focus:outline-none"
+                        />
+                        <label
+                          htmlFor="contato-nome"
+                          className="pointer-events-none absolute left-3.5 top-2 font-mono text-[10px] uppercase tracking-[0.16em] text-copper transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-xs peer-placeholder-shown:text-mineral peer-focus:top-2 peer-focus:text-[10px] peer-focus:text-copper"
+                        >
+                          Nome completo *
+                        </label>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-copper transition-transform duration-300 peer-focus:scale-x-100"
+                        />
+                        {errors.nome && (
+                          <p id="erro-nome" role="alert" className="mt-1.5 font-mono text-[11px] text-copper">
+                            {errors.nome}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Campo E-mail com rótulo flutuante e linha de foco cobre */}
+                      <div className="group relative">
+                        <input
+                          id="contato-email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder=" "
+                          value={form.email}
+                          onChange={(e) => setForm({ ...form, email: e.target.value })}
+                          aria-invalid={Boolean(errors.email)}
+                          aria-describedby={errors.email ? "erro-email" : undefined}
+                          className="peer min-h-[54px] w-full border-b border-mineral/40 bg-graphite/55 px-3.5 pt-5 pb-1.5 text-sm text-paper focus:outline-none"
+                        />
+                        <label
+                          htmlFor="contato-email"
+                          className="pointer-events-none absolute left-3.5 top-2 font-mono text-[10px] uppercase tracking-[0.16em] text-copper transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-xs peer-placeholder-shown:text-mineral peer-focus:top-2 peer-focus:text-[10px] peer-focus:text-copper"
+                        >
+                          E-mail *
+                        </label>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-copper transition-transform duration-300 peer-focus:scale-x-100"
+                        />
+                        {errors.email && (
+                          <p id="erro-email" role="alert" className="mt-1.5 font-mono text-[11px] text-copper">
+                            {errors.email}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                      {/* Telefone opcional */}
+                      <div className="group relative">
+                        <input
+                          id="contato-telefone"
+                          type="tel"
+                          autoComplete="tel"
+                          placeholder=" "
+                          value={form.telefone}
+                          onChange={(e) => setForm({ ...form, telefone: e.target.value })}
+                          className="peer min-h-[54px] w-full border-b border-mineral/40 bg-graphite/55 px-3.5 pt-5 pb-1.5 text-sm text-paper focus:outline-none"
+                        />
+                        <label
+                          htmlFor="contato-telefone"
+                          className="pointer-events-none absolute left-3.5 top-2 font-mono text-[10px] uppercase tracking-[0.16em] text-copper transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-xs peer-placeholder-shown:text-mineral peer-focus:top-2 peer-focus:text-[10px] peer-focus:text-copper"
+                        >
+                          Telefone (opcional)
+                        </label>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-copper transition-transform duration-300 peer-focus:scale-x-100"
+                        />
+                      </div>
+
+                      {/* Tipo de demanda */}
+                      <div className="group relative">
+                        <select
+                          id="contato-demanda"
+                          value={form.tipoDemanda}
+                          onChange={(e) => setForm({ ...form, tipoDemanda: e.target.value })}
+                          className="peer min-h-[54px] w-full border-b border-mineral/40 bg-graphite px-3.5 pt-5 pb-1.5 text-sm text-paper focus:outline-none"
+                        >
+                          <option value="Topografia">Topografia</option>
+                          <option value="Aerolevantamento">Aerolevantamento</option>
+                          <option value="Levantamento Planialtimétrico">
+                            Levantamento Planialtimétrico
+                          </option>
+                          <option value="Outra demanda técnica">Outra demanda técnica</option>
+                        </select>
+                        <label
+                          htmlFor="contato-demanda"
+                          className="pointer-events-none absolute left-3.5 top-2 font-mono text-[10px] uppercase tracking-[0.16em] text-copper"
+                        >
+                          Tipo de demanda *
+                        </label>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-copper transition-transform duration-300 peer-focus:scale-x-100"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Mensagem */}
+                    <div className="group relative">
+                      <textarea
+                        id="contato-mensagem"
+                        rows={4}
+                        placeholder=" "
+                        value={form.mensagem}
+                        onChange={(e) => setForm({ ...form, mensagem: e.target.value })}
+                        aria-invalid={Boolean(errors.mensagem)}
+                        aria-describedby={errors.mensagem ? "erro-mensagem" : undefined}
+                        className="peer w-full border-b border-mineral/40 bg-graphite/55 px-3.5 pt-6 pb-2.5 text-sm text-paper focus:outline-none"
+                      />
+                      <label
+                        htmlFor="contato-mensagem"
+                        className="pointer-events-none absolute left-3.5 top-2 font-mono text-[10px] uppercase tracking-[0.16em] text-copper transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-xs peer-placeholder-shown:text-mineral peer-focus:top-2 peer-focus:text-[10px] peer-focus:text-copper"
+                      >
+                        Descrição da demanda *
+                      </label>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-copper transition-transform duration-300 peer-focus:scale-x-100"
+                      />
+                      {errors.mensagem && (
+                        <p id="erro-mensagem" role="alert" className="mt-1.5 font-mono text-[11px] text-copper">
+                          {errors.mensagem}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="flex cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={form.consentimentoLgpd}
+                          onChange={(e) =>
+                            setForm({ ...form, consentimentoLgpd: e.target.checked })
+                          }
+                          aria-invalid={Boolean(errors.consentimentoLgpd)}
+                          aria-describedby={errors.consentimentoLgpd ? "erro-lgpd" : undefined}
+                          className="mt-1 h-4 w-4 shrink-0 accent-copper"
+                        />
+                        <span className="text-xs leading-relaxed text-paper/80">
+                          Concordo com o encaminhamento dos dados informados para fins de
+                          atendimento técnico, conforme a{" "}
+                          <button
+                            type="button"
+                            onClick={onOpenPrivacy}
+                            className="text-copper underline underline-offset-4 hover:text-paper"
+                          >
+                            Política de Privacidade
+                          </button>
+                          .
+                        </span>
+                      </label>
+                      {errors.consentimentoLgpd && (
+                        <p id="erro-lgpd" role="alert" className="mt-1.5 font-mono text-[11px] text-copper">
+                          {errors.consentimentoLgpd}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-3 border-t border-mineral/20 pt-5">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <MagneticButton
+                          type="submit"
+                          disabled={!hasAnyChannel}
+                          variant="primary"
+                          ariaDescribedBy={!hasAnyChannel ? "canal-pendente-aviso" : undefined}
+                        >
+                          <span>
+                            {hasWhatsApp
+                              ? "Preparar mensagem para WhatsApp"
+                              : hasEmail
+                                ? "Preparar envio por e-mail"
+                                : "Enviar solicitação"}
+                          </span>
+                        </MagneticButton>
+
+                        {hasWhatsApp && hasEmail && (
+                          <MagneticButton
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              if (validate()) handleMailto();
+                            }}
+                          >
+                            <span>Abrir por e-mail</span>
+                          </MagneticButton>
+                        )}
+                      </div>
+
+                      {!hasAnyChannel && (
+                        <p
+                          id="canal-pendente-aviso"
+                          className="font-mono text-xs uppercase tracking-[0.15em] text-copper"
+                        >
+                          Canal de contato a ser configurado
+                        </p>
+                      )}
+
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="min-h-[1.25rem] font-mono text-xs text-signal"
+                      >
+                        {dispatchNotice}
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    function Footer({ onOpenPrivacy, assetStatuses }) {
+      const currentYear = new Date().getFullYear();
+      const [showDiagnostics, setShowDiagnostics] = useState(false);
+
+      const assetEntries = Object.keys(IMAGES).map((key) => ({
+        key,
+        file: IMAGES[key].file,
+        section: IMAGES[key].section,
+        status: assetStatuses[key] || "carregando"
+      }));
+
+      const loadedCount = assetEntries.filter((e) => e.status === "arquivo-local-carregado").length;
+      const failedCount = assetEntries.filter((e) => e.status === "imagem-indisponivel").length;
+
+      return (
+        <footer className="relative overflow-hidden bg-charcoal text-mineral">
+          <ScaleBar
+            variant="dark"
+            chapter="ENCERRAMENTO // CARTA TOPOLON"
+            datum="SIRGAS 2000 · BRASIL"
+            scaleLabel="1:2.000"
+          />
+
+          <ContourField variant="dark" density="low" seed={104} />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:px-12">
+            <div className="grid grid-cols-1 gap-10 border-b border-mineral/20 pb-10 md:grid-cols-12">
+              <div className="md:col-span-5">
+                <p className="font-mono text-base font-medium tracking-[0.26em] text-paper">
+                  {COMPANY.name}
+                </p>
+                <p className="mt-2 font-mono text-xs uppercase tracking-[0.16em] text-copper">
+                  {COMPANY.segment}
+                </p>
+                <p className="mt-4 max-w-sm text-sm leading-relaxed text-mineral">
+                  Empresa com atuação em topografia e registro como empresa executante de
+                  aerolevantamento.
+                </p>
+              </div>
+
+              <div className="md:col-span-4">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-paper">
+                  MAPA DA PÁGINA
+                </p>
+                <ul className="mt-4 space-y-2.5 font-mono text-xs uppercase tracking-[0.15em]">
+                  <li>
+                    <a href="#sobre" className="hover:text-paper">
+                      01 / Sobre
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#atuacao" className="hover:text-paper">
+                      02 / Áreas de atuação
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#tecnologia" className="hover:text-paper">
+                      03 / Tecnologia e precisão
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#credenciais" className="hover:text-paper">
+                      04 / Credenciais
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#portfolio" className="hover:text-paper">
+                      05 / Portfólio
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#contato" className="hover:text-paper">
+                      06 / Contato
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="md:col-span-3">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-paper">
+                  DOCUMENTAÇÃO
+                </p>
+                <ul className="mt-4 space-y-2.5">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={onOpenPrivacy}
+                      className="font-mono text-xs uppercase tracking-[0.15em] text-mineral hover:text-copper"
+                    >
+                      Política de Privacidade
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setShowDiagnostics((v) => !v)}
+                      aria-expanded={showDiagnostics}
+                      className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-mineral/80 hover:text-signal"
+                    >
+                      <span className="h-1.5 w-1.5 bg-signal" aria-hidden="true" />
+                      <span>
+                        Fotografias ({loadedCount}/{assetEntries.length})
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {showDiagnostics && (
+              <div className="mt-6 border border-mineral/25 bg-graphite/60 p-4">
+                <div className="mb-3 flex items-center justify-between border-b border-mineral/20 pb-2 font-mono text-[10px] uppercase tracking-[0.16em]">
+                  <span className="text-paper">
+                    FOTOGRAFIAS CARREGADAS: {loadedCount}/{assetEntries.length}
+                  </span>
+                  <span className={failedCount === 0 ? "text-signal" : "text-copper"}>
+                    {failedCount === 0 ? "0 FALHAS" : failedCount + " FALHA(S)"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                  {assetEntries.map((item) => (
+                    <div
+                      key={item.key}
+                      className="border border-mineral/20 bg-charcoal/70 px-2.5 py-2 font-mono text-[10px]"
+                    >
+                      <p className="truncate text-paper">{item.file}</p>
+                      <p className="mt-0.5 text-mineral">{item.section}</p>
+                      <p className={item.status === "imagem-indisponivel" ? "mt-1 uppercase text-copper" : "mt-1 uppercase text-signal"}>{item.status}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <details className="mt-8 border border-mineral/20 bg-graphite/50">
+              <summary className="cursor-pointer px-4 py-3 font-mono text-[11px] uppercase tracking-[0.16em] text-paper hover:text-copper">
+                Créditos fotográficos e licenças
+              </summary>
+              <div className="border-t border-mineral/20 px-4 py-4">
+                <ul className="grid grid-cols-1 gap-x-8 gap-y-2 text-xs text-mineral sm:grid-cols-2">
+                  {Object.entries(IMAGES).map(([key, asset]) => (
+                    <li key={key}>
+                      <span className="text-paper/75">{asset.section}: </span>
+                      <a href={asset.source} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-copper">
+                        {asset.credit}
+                      </a>
+                      <span> · {asset.license}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 text-xs leading-relaxed text-mineral">
+                  Fotografias externas de referência. Elas não documentam serviços ou projetos executados pela TOPOLON.
+                  O uso segue a licença Unsplash; detalhes e créditos individuais estão no arquivo CREDITS.md.
+                </p>
+              </div>
+            </details>
+
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.16em]">
+              <p>
+                © {currentYear} {COMPANY.name}. Todos os direitos reservados.
+              </p>
+              <p className="text-mineral/75">
+                Fotografias externas de referência · WhatsApp de demonstração temporário.
+              </p>
+            </div>
+          </div>
+        </footer>
+      );
+    }
+
+    function PrivacyModal({ open, onClose }) {
+      const closeBtnRef = useRef(null);
+
+      useEffect(() => {
+        if (!open) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        closeBtnRef.current?.focus();
+
+        const handleKeyDown = (e) => {
+          if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+          document.body.style.overflow = prevOverflow;
+          window.removeEventListener("keydown", handleKeyDown);
+        };
+      }, [open, onClose]);
+
+      if (!open) return null;
+
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-privacidade"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-charcoal/90 p-4 sm:p-8"
+        >
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto border border-mineral/30 bg-paper p-6 text-charcoal sm:p-8">
+            <div className="flex items-start justify-between gap-4 border-b border-forest/20 pb-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
+                  MODELO GENÉRICO A SER REVISADO PELA {COMPANY.name}
+                </p>
+                <h2 id="titulo-privacidade" className="mt-1 font-display text-3xl font-light text-forest">
+                  Política de Privacidade
+                </h2>
+              </div>
+              <button
+                ref={closeBtnRef}
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar Política de Privacidade"
+                className="inline-flex h-11 w-11 items-center justify-center border border-forest/25 text-forest hover:border-copper"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-6 space-y-5 text-sm leading-relaxed text-charcoal/90">
+              <p>
+                <strong>1. Finalidade:</strong> Os dados informados voluntariamente no formulário de
+                contato são utilizados exclusivamente para encaminhamento da solicitação técnica
+                dirigida à {COMPANY.name}.
+              </p>
+              <p>
+                <strong>2. Transmissão:</strong> O botão abre o WhatsApp com a mensagem preenchida.
+                Nenhuma mensagem é enviada automaticamente: o visitante revisa e confirma o envio no
+                aplicativo. Nesta demonstração, o número de WhatsApp é temporário e não é um canal oficial da empresa.
+              </p>
+              <p>
+                <strong>3. Direitos do titular (LGPD — Lei nº 13.709/2018):</strong> O titular
+                poderá solicitar acesso, correção ou eliminação de seus dados pelos canais oficiais
+                divulgados na seção de contato.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ============================================================================
+       7. APLICAÇÃO PRINCIPAL
+       ============================================================================ */
+    function App() {
+      const devMode = useIsDevMode();
+      const [privacyOpen, setPrivacyOpen] = useState(false);
+      const [assetStatuses, setAssetStatuses] = useState({});
+
+      const handleAssetStatus = useCallback((key, status) => {
+        setAssetStatuses((prev) => {
+          if (prev[key] === status) return prev;
+          return { ...prev, [key]: status };
+        });
+      }, []);
+
+      return (
+        <>
+          <a
+            href="#conteudo-principal"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-copper focus:bg-charcoal focus:px-4 focus:py-3 focus:font-mono focus:text-xs focus:uppercase focus:tracking-widest focus:text-paper"
+          >
+            Pular para o conteúdo principal
+          </a>
+
+          <Header />
+
+          <main id="conteudo-principal" className="relative">
+            <HeroSection onAssetStatus={handleAssetStatus} />
+
+            <ScaleBar
+              variant="light"
+              chapter="FOLHA 01 // APRESENTAÇÃO"
+              datum="SIRGAS 2000 · UTM"
+              scaleLabel="1:2.000"
+            />
+
+            <AboutSection
+              devMode={devMode}
+              onAssetStatus={handleAssetStatus}
+            />
+
+            <ScaleBar
+              variant="dark"
+              chapter="FOLHA 02 // ESCOPO TÉCNICO"
+              datum="PLANIALTIMETRIA & FOTOGRAMETRIA"
+              scaleLabel="1:1.000"
+            />
+
+            <ServicesSection
+              devMode={devMode}
+              onAssetStatus={handleAssetStatus}
+            />
+
+            <ScaleBar
+              variant="dark"
+              chapter="FOLHA 03 // MODELAGEM DE TERRENO"
+              datum="MDT · MDS · ORTOFOTO"
+              scaleLabel="1:500"
+            />
+
+            <TechnologySection onAssetStatus={handleAssetStatus} />
+
+            <ScaleBar
+              variant="light"
+              chapter="FOLHA 04 // FICHA CADASTRAL"
+              datum="REGISTRO DE AEROLEVANTAMENTO"
+              scaleLabel="DOC-04"
+            />
+
+            <CredentialsSection devMode={devMode} />
+
+            <ScaleBar
+              variant="light"
+              chapter="FOLHA 05 // ACERVO TÉCNICO"
+              datum="PRANCHAS & LEVANTAMENTOS"
+              scaleLabel="1:5.000"
+            />
+
+            <PortfolioSection
+              devMode={devMode}
+              onAssetStatus={handleAssetStatus}
+            />
+
+            <ScaleBar
+              variant="dark"
+              chapter="FOLHA 06 // ATENDIMENTO"
+              datum="CANAL TÉCNICO DIRETO"
+              scaleLabel="1:1"
+            />
+
+            <ContactSection
+              devMode={devMode}
+              onOpenPrivacy={() => setPrivacyOpen(true)}
+              onAssetStatus={handleAssetStatus}
+            />
+          </main>
+
+          <Footer
+            onOpenPrivacy={() => setPrivacyOpen(true)}
+            assetStatuses={assetStatuses}
+          />
+
+          <PrivacyModal
+            open={privacyOpen}
+            onClose={() => setPrivacyOpen(false)}
+          />
+          <a
+            href={createWhatsAppUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Abrir conversa de demonstração no WhatsApp; número temporário"
+            className="fixed bottom-5 right-5 z-[55] inline-flex min-h-12 min-w-12 items-center justify-center gap-2 border border-paper/30 bg-forest/95 px-3.5 py-3 text-paper shadow-xl transition-colors hover:border-copper hover:bg-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-copper sm:px-4"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L4 20l1.2-3.8A8.2 8.2 0 1 1 20.2 11.7Z" />
+              <path d="M9 8.5c.3 2.4 2.1 4.3 4.6 5.1l1-1.1 2 .9-.2 1.7c-.1.6-.8 1-1.4.9-4.5-.7-7.5-3.7-8-7.7-.1-.6.3-1.2.9-1.3l1.4-.1.8 1.9-.9 1.1" />
+            </svg>
+            <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] sm:inline">
+              WhatsApp de teste
+            </span>
+          </a>
+        </>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
